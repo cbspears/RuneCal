@@ -101,6 +101,13 @@ export function exportDay(day: string, blocks: Drop[], etches: Map<string, Etch>
   saveFile('runedrop-' + day + '.csv', rows.join('\r\n'), 'text/csv;charset=utf-8')
 }
 
+// Never copy a local file path, private preview host, or query string.
+export function tickerUrl(name: string, page = 'Calendar', offers = false) {
+  const origin = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href
+  return new URL('#' + page.toLowerCase() + '/rune/' + canonical(name) + (offers ? '/offers' : ''), origin)
+    .href
+}
+
 export function calendarEvent(name: string, time: number) {
   const date = (ts: number) =>
     new Date(ts * 1000)
@@ -117,6 +124,8 @@ export function calendarEvent(name: string, time: number) {
     'DTSTAMP:' + date(Date.now() / 1000),
     'DTSTART:' + date(time),
     'DTEND:' + date(time + 600),
+    'URL:' + tickerUrl(name),
+    'STATUS:TENTATIVE',
     'SUMMARY:' + name + ' estimated Rune unlock',
     'DESCRIPTION:Bitcoin block ' + height + '. Time is an estimate and will change.',
     'END:VEVENT',

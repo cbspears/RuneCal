@@ -124,3 +124,43 @@ test('large JSON integers stay exact without modifying quoted strings', () => {
   assert.equal(data.fee, 170)
   assert.equal(data.fraction, 1.01)
 })
+
+test('parallel visitors share a request and one retry after a short rate limit', async (t) => {
+  let calls = 0
+  t.after(
+    mocked(() =>
+      ++calls === 1 ? new Response(null, { status: 429, headers: { 'Retry-After': '1' } }) : result([]),
+    ),
+  )
+  const read = () => api.fetch(new Request('https://example.org/api/market?ticker=ZZZZ'))
+  const responses = await Promise.all([read(), read(), read()])
+  assert.deepEqual(
+    responses.map((r) => r.status),
+    [200, 200, 200],
+  )
+  assert.equal(calls, 2)
+  assert.equal((await read()).status, 200)
+  assert.equal(calls, 2)
+})
+
+test('cached market records carry their original timestamp and expire after an outage', async (t) => {
+  let clock = Date.now()
+  t.mock.method(Date, 'now', () => clock)
+  let online = true
+  t.after(
+    mocked(() =>
+      online ? result([offer]) : new Response(null, { status: 429, headers: { 'Retry-After': '120' } }),
+    ),
+  )
+  const read = () =>
+    api.fetch(new Request('https://example.org/api/market?ticker=' + encodeURIComponent(offer.tick)))
+  const fresh = await (await read()).json()
+  online = false
+  clock += 60_000
+  const fallback = await (await read()).json()
+  assert.equal(fallback.stale, true)
+  assert.equal(fallback.checked, fresh.checked)
+  assert.deepEqual(fallback.offers, fresh.offers)
+  clock += 900_000
+  assert.equal((await read()).status, 503)
+})

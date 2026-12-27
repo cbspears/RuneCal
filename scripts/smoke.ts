@@ -1,0 +1,46 @@
+/** Exercise actual hosted routes, including the server-side JavaScript module graph. */
+import assert from 'node:assert/strict'
+import { validChain } from '../shared/feed.ts'
+import { heightOf, type RuneInfo } from '../shared/types.ts'
+import { type Markets, type OrderBook } from '../shared/market.ts'
+
+const base = new URL(process.argv[2] || 'https://runedrop-calendar.vercel.app/')
+if (base.protocol !== 'https:' || base.username || base.password)
+  throw new Error('Provide a public HTTPS URL')
+
+async function query(path: string) {
+  const response = await fetch(new URL(path, base.origin), {
+    signal: AbortSignal.timeout(16000),
+    redirect: 'error',
+  })
+  assert.equal(response.status, 200, path + ' returned HTTP ' + response.status)
+  return response
+}
+const root = await query('/')
+const html = await root.text()
+assert.match(html, /<title>RuneDrop/)
+assert.match(root.headers.get('content-security-policy') ?? '', /script-src 'self'/)
+const script = html.match(/<script[^>]+src="([^"]+)"/)?.[1]
+assert.ok(script)
+assert.match((await query(script)).headers.get('content-type') ?? '', /javascript/)
+assert.equal((await query('/share.png')).headers.get('content-type'), 'image/png')
+
+const data = await (await query('/api/chain')).json()
+assert.ok(validChain(data), 'Invalid Bitcoin snapshot')
+assert.ok(data.etches.some((e) => e.id === '980000:292' && e.fee === 1580))
+const age = Math.floor(Date.now() / 1000) - data.checked
+assert.ok(age < 180, 'Bitcoin snapshot is older than three minutes')
+console.log('Bitcoin', heightOf(data), 'ord', data.indexed, 'snapshot age', age, 'seconds')
+const record: RuneInfo = await (await query('/api/rune?ticker=ZZZZ')).json()
+assert.equal(record.etch.id, '980000:292')
+const markets: Markets = await (await query('/api/market')).json()
+assert.equal(markets.kind, 'markets')
+assert.ok(Array.isArray(markets.rows))
+const ticker = markets.rows[0]?.name ?? 'ZZZZ'
+const book: OrderBook = await (await query('/api/market?ticker=' + encodeURIComponent(ticker))).json()
+assert.equal(book.kind, 'offers')
+assert.equal(book.name, ticker)
+assert.ok(book.count >= book.offers.length && book.offers.length <= 8)
+for (const o of book.offers) assert.deepEqual(Object.keys(o).sort(), ['amount', 'rate', 'total'])
+console.log('UniSat', ticker, book.count, 'listings', book.stale ? '(cached after outage)' : '')
+console.log('Hosted assets and API checks passed')

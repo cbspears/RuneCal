@@ -17,8 +17,9 @@ export interface Offer {
   rate: number
   total: number
 }
-export type Markets = { kind: 'markets'; rows: MarketRow[]; checked: number }
+export type Markets = { stale?: boolean; kind: 'markets'; rows: MarketRow[]; checked: number }
 export type OrderBook = {
+  stale?: boolean
   kind: 'offers'
   name: string
   offers: Offer[]
@@ -27,6 +28,12 @@ export type OrderBook = {
   checked: number
 }
 export type MarketData = Markets | OrderBook
+
+export class TemporaryMarketError extends Error {
+  constructor(public readonly retryAfter: number) {
+    super('Market service temporarily unavailable')
+  }
+}
 
 // The only upstream operations are UniSat's two read-only search POSTs.
 // Never forward user headers, wallet addresses, order IDs, or upstream error text.
@@ -40,6 +47,11 @@ async function query(route: 'runes_types' | 'list', body: object, key?: string) 
     headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
     body: JSON.stringify(body),
   })
+  if (response.status === 429 || response.status >= 500) {
+    const hint = response.headers.get('retry-after')
+    const retry = hint && !/^\d+$/.test(hint) ? Date.parse(hint) - Date.now() : Number(hint) * 1000
+    throw new TemporaryMarketError(Math.max(1250, retry || 0))
+  }
   if (!response.ok) throw new Error('Market service unavailable')
   const json = parseOrdJson(await response.text())
   if (json.code !== 0 || !Array.isArray(json.data?.list)) throw new Error('Market query failed')

@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from './model'
-import { Empty, Glyph, Out, Pick, SaveStar } from './ui'
+import { Empty, Glyph, Out, Pick, SaveStar, TimePlot } from './ui'
 import {
   dayKey,
   dayStart,
@@ -100,26 +100,33 @@ function Timeline({
       role="group"
       aria-label="Ticker unlocks by hour. Choose an hour to browse its blocks."
     >
-      <div className="plot-area">
+      <TimePlot
+        label="Select an unlock hour"
+        hovered={hovered}
+        hover={hover}
+        selected={Math.max(
+          0,
+          hours.findIndex((h) => h.items.some((x) => active.includes(x.height))),
+        )}
+        values={hours.map(
+          (h) => clock(h.time, zone) + ', ' + fmt(h.unlocked) + ' unlocked, ' + fmt(h.upcoming) + ' upcoming',
+        )}
+        select={(i) => {
+          const block = hours[i].items[0]
+          if (block) select(block.height)
+        }}
+      >
         {hours.map((h, i) => {
-          const label = clock(h.time, zone)
           const isActive = h.items.some((x) => active.includes(x.height))
           return (
-            <button
+            <span
               key={h.time}
-              className={'bin' + (isActive ? ' selected' : '')}
-              aria-label={label + ', ' + fmt(h.unlocked) + ' unlocked, ' + fmt(h.upcoming) + ' upcoming'}
-              aria-pressed={isActive}
-              aria-disabled={!h.items.length}
-              onClick={() => h.items.length && select(h.items[0].height)}
-              onMouseEnter={() => hover(i)}
-              onMouseLeave={() => hover(null)}
-              onFocus={() => hover(i)}
-              onBlur={() => hover(null)}
+              className={'bin' + (isActive ? ' selected' : '') + (hovered === i ? ' inspecting' : '')}
+              aria-hidden="true"
             >
               <span className="bar forecast" style={{ height: (100 * h.upcoming) / peak + '%' }} />
               <span className="bar mined" style={{ height: (100 * h.unlocked) / peak + '%' }} />
-            </button>
+            </span>
           )
         })}
         {hi && (
@@ -137,7 +144,7 @@ function Timeline({
             <span>{fmt(hi.upcoming)} upcoming</span>
           </div>
         )}
-      </div>
+      </TimePlot>
       <div className="axis" aria-hidden="true">
         {hours.map((x, i) =>
           i % 4 === 0 && i < hours.length - 1 ? (
@@ -154,7 +161,8 @@ function Timeline({
 
 function BlockRow({ block }: { block: Drop }) {
   const { chain, open, saved, etches, zone, online } = useApp()
-  const [folded, setFolded] = useState(false)
+  const [collapsedHeight, collapse] = useState<number | null>(null)
+  const folded = collapsedHeight === block.height
   const latest = block.height === heightOf(chain)
   const next = block.height === heightOf(chain) + 1
   return (
@@ -190,7 +198,7 @@ function BlockRow({ block }: { block: Drop }) {
           className={'fold icon-button' + (folded ? ' closed' : '')}
           aria-label={(folded ? 'Expand ' : 'Collapse ') + block.height}
           aria-expanded={!folded}
-          onClick={() => setFolded(!folded)}
+          onClick={() => collapse(folded ? null : block.height)}
         >
           <ChevronDown size={16} />
         </button>
@@ -591,7 +599,7 @@ function DropPanel() {
               }}
             />
           ) : (
-            visible.map((b) => <BlockRow block={b} key={b.height} />)
+            visible.map((b, i) => <BlockRow block={b} key={i} />)
           )}
           {start + visible.length < ordered.length && (
             <button className="next-set" onClick={() => paginate(start + pageSize)}>

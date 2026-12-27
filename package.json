@@ -14,7 +14,8 @@
     "check": "npm test && npm run build && npm run test:e2e",
     "verify:live": "tsx scripts/verify-live.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:deployed": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",

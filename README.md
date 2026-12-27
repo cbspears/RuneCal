@@ -30,7 +30,7 @@ A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterd
 1. A checked-in mainnet snapshot makes the calendar immediately usable. On Vercel, `GET /api/chain` supplies a more recent snapshot from a shared, on-demand cache.
 2. The browser follows [mempool.space](https://mempool.space/docs/api/websocket) for block announcements, checks HTTP every 30 seconds and can fall back to [Blockstream](https://blockstream.info/). It checks linked headers across gaps. A conflicting tip invalidates affected data and triggers a rebuild.
 3. The Rune index comes from the public [ord server](https://charlie.ordinals.net/status) with [UniSat's public ord server](https://ordinals.unisat.io/status) as a fallback. RuneDrop retries a lagging index every five seconds. It checks the tip hash, record sequence and block times before reporting sync. Fee lookups run separately.
-4. `GET /api/rune?ticker=XMAS` returns the individual record. `GET /api/market` returns aggregate activity and `GET /api/market?ticker=XMAS` returns a compact order book. For market requests use the exact spaced name from ord. The app displays provider timestamps and distinguishes an outage from an empty book.
+4. `GET /api/rune?ticker=XMAS` returns the individual record. `GET /api/market` returns aggregate activity and `GET /api/market?ticker=XMAS` returns a compact order book. For market requests use the exact spaced name from ord. The app displays provider timestamps and distinguishes an outage from an empty book. A short rate limit triggers one retry. If the update fails, the server can return the last result for up to 15 minutes with a stale flag.
 
 Open **Data sources** in the footer to see the Bitcoin height, Rune index lag, last check, stream status and fee coverage. Indexing, CDN caches, traffic and upstream limits can affect freshness. The fallback snapshot only represents its stated observation time.
 
@@ -52,15 +52,16 @@ npm run check
 
 The checks include exhaustive unlock coverage of all 475,254 names with one to four letters, protocol boundaries, chain reorganization, stale index pages, large integer handling, browser navigation, downloads, simulated outages, ten viewport widths and automated accessibility checks in both themes.
 
-| Command                        | Purpose                                                                                       |
-| ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `npm run build`                | Type-check and build a portable single-file calendar in `dist/index.html`.                    |
-| `npm test`                     | Run deterministic protocol and data tests.                                                    |
-| `npm run test:e2e`             | Run Chromium tests against a completed portable build.                                        |
-| `npm run snapshot`             | Incrementally refresh `data/mainnet.json` and verify pending fees before replacing it.        |
-| `npm run snapshot -- --rescan` | Rescan tracked ord pages and reuse previously verified transaction fees.                      |
-| `npm run verify:live`          | Observe a new block and measure the time until ord catches up. This can take several minutes. |
-| `npm run format:check`         | Check formatting with Prettier.                                                               |
+| Command                        | Purpose                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`                | Type-check and build a portable single-file calendar in `dist/index.html`.                                                             |
+| `npm test`                     | Run deterministic protocol and data tests.                                                                                             |
+| `npm run test:e2e`             | Run Chromium tests against a completed portable build.                                                                                 |
+| `npm run snapshot`             | Incrementally refresh `data/mainnet.json` and verify pending fees before replacing it.                                                 |
+| `npm run snapshot -- --rescan` | Rescan tracked ord pages and reuse previously verified transaction fees.                                                               |
+| `npm run test:deployed`        | Validate the hosted page, assets and public data endpoints. Use `npm run test:deployed -- https://example.org` for another deployment. |
+| `npm run verify:live`          | Observe a new block and measure the time until ord catches up. This can take several minutes.                                          |
+| `npm run format:check`         | Check formatting with Prettier.                                                                                                        |
 
 ## Hosting
 

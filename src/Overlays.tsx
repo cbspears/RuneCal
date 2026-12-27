@@ -20,7 +20,7 @@ import { fetchRune, withFee } from '../shared/sources'
 import { useApp } from './model'
 import { Offers } from './Trading'
 import { CopyButton, Dialog, Glyph, Out, SaveStar } from './ui'
-import { blockUrl, calendarEvent, copy, fmt, marketUrl, ordUrl, stamp, txUrl } from './utils'
+import { blockUrl, calendarEvent, copy, fmt, marketUrl, ordUrl, stamp, tickerUrl, txUrl } from './utils'
 
 function SearchSheet() {
   const { open, etches, saved, chain, zone, asOf } = useApp()
@@ -158,12 +158,13 @@ async function lookup(name: string): Promise<RuneInfo | null> {
 }
 
 function RuneSheet({ name }: { name: string }) {
-  const { chain, etches, zone, asOf, jump, online, remember } = useApp()
+  const { chain, etches, zone, asOf, jump, online, remember, page } = useApp()
   const tip = heightOf(chain)
   const height = unlockHeight(name)
   const future = height > tip
   const time = estimatedTime(chain, height, asOf)
   const [copied, setCopied] = useState(false)
+  const [manualLink, setManualLink] = useState('')
   const [offers, viewOffers] = useState(() => location.hash.endsWith('/offers'))
   const [info, setInfo] = useState<RuneInfo | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -328,7 +329,9 @@ function RuneSheet({ name }: { name: string }) {
         <button
           className="button secondary"
           onClick={async () => {
-            const ok = await copy(location.href.replace(/\/offers$/, '') + (offers && e ? '/offers' : ''))
+            const link = tickerUrl(name, page, !!e && offers)
+            const ok = await copy(link).catch(() => false)
+            setManualLink(ok ? '' : link)
             setCopied(ok)
             window.setTimeout(() => setCopied(false), 1700)
           }}
@@ -351,6 +354,12 @@ function RuneSheet({ name }: { name: string }) {
           </Out>
         )}
       </div>
+      {manualLink && (
+        <label className="manual-link">
+          Copy this link
+          <input readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} autoFocus />
+        </label>
+      )}
       {!offers && height >= FIRST_SHORT && (
         <button className="jump" onClick={() => jump(height)}>
           View unlock block in calendar

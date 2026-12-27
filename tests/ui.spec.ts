@@ -83,7 +83,8 @@ test('day tabs, chart, pagination, block collapse, filters and filtered CSV', as
   await expect(page.locator('.ticker').first()).toHaveText('ZZZZ')
   await button(page, 'Today').click()
   await page.getByLabel('Time zone').selectOption('Local')
-  await expect(page.getByLabel('Pick a date')).toHaveValue(dayKey(chain.checked - 5 * 3600, 'UTC'))
+  const eastern = new Date(chain.checked * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+  await expect(page.getByLabel('Pick a date')).toHaveValue(eastern)
   await page.reload()
   await expect(page.getByLabel('Time zone')).toHaveValue('Local')
 })
@@ -114,6 +115,7 @@ test('keyboard lookup, normalized spacers, real detail, share link, reminder, wa
   await button(page, 'Watch BTC').click()
   const ics = await download(page, 'Calendar')
   expect(ics).toContain('BEGIN:VCALENDAR')
+  expect(ics).toContain('URL:https://runedrop-calendar.vercel.app/#calendar/rune/BTC')
   expect(ics).toContain('Bitcoin block ' + unlockHeight('BTC'))
   await button(page, 'View unlock block in calendar').click()
   await expect(page.locator('.ticker').filter({ hasText: 'BTC' })).toBeVisible()
@@ -340,4 +342,131 @@ test('a calendar highlight opens the full block and retains watch state', async 
   await expect(page.locator('.block-row').first()).toHaveAttribute('data-height', String(unlockHeight(name)))
   await expect(page.locator('.ticker.watched')).toHaveText(name)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
+})
+
+test('order book uses spaced tickers, separates genesis from etches, and shows fixed price units', async ({
+  page,
+}) => {
+  const name = 'UNCOMMON•GOODS'
+  const row = {
+    tick: name,
+    runeId: '1:0',
+    timeType: 'day1',
+    curPrice: 21.5,
+    holders: 5421,
+    btcVolume: 856000,
+    updatedAt: chain.checked * 1000,
+  }
+  const offer = {
+    tick: name,
+    nftType: 'runes',
+    marketType: 'fixedPrice',
+    status: 'onSaleConfirm',
+    price: 21500,
+    unitPrice: 21.5,
+    amount: 1000,
+  }
+  await page.route('https://**/runes_types', (r) => r.fulfill({ json: { code: 0, data: { list: [row] } } }))
+  await page.route('https://**/rune/UNCOMMONGOODS', (r) =>
+    r.fulfill({
+      json: {
+        id: '1:0',
+        mintable: true,
+        entry: {
+          block: 1,
+          burned: 0,
+          divisibility: 0,
+          etching: '0'.repeat(64),
+          mints: 9000,
+          number: 0,
+          premine: 0,
+          spaced_rune: name,
+          symbol: null,
+          terms: { amount: 1, cap: 1000000 },
+          timestamp: 0,
+        },
+      },
+    }),
+  )
+  await page.route('https://**/auction/list', (r) => {
+    const request = r.request().postDataJSON()
+    if (request.filter.tick !== name) return r.fulfill({ status: 400 })
+    return r.fulfill({
+      json: { code: 0, data: { list: [offer], total: 1, timestamp: chain.checked * 1000 } },
+    })
+  })
+  await page.setViewportSize({ width: 375, height: 820 })
+  await visit(page, 'market')
+  await page.locator('button.volume-row').first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('21,500')
+  await expect(dialog).toContainText('21.5 sats / unit')
+  await expect(dialog).toContainText('1,000')
+  await expect(dialog.getByRole('link', { name: 'UniSat market' })).toHaveAttribute(
+    'href',
+    'https://unisat.io/runes/market?tick=' + encodeURIComponent(name),
+  )
+  await button(page, 'Details').click()
+  await expect(dialog).toContainText('Protocol genesis')
+  await expect(dialog).not.toContainText('1970')
+  await expect(dialog.locator('a[href*="/tx/"]')).toHaveCount(0)
+})
+
+test('a blocked storage API and a corrupted saved snapshot are safe', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('runedrop:mainnet-v2', JSON.stringify({ times: [1], etches: [null] }))
+    localStorage.setItem('runedrop:watchlist', '{')
+    Storage.prototype.setItem = () => {
+      throw new Error('Storage blocked')
+    }
+  })
+  await visit(page, 'watchlist')
+  await button(page, 'Watch BTC').click()
+  await expect(page.getByRole('status')).toContainText('Storage unavailable')
+  await expect(page.locator('.watch-row')).toContainText('BTC')
+})
+
+test('sharing strips local paths and query strings and keeps the selected view', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (v: string) => {
+          document.body.dataset.clipboard = v
+        },
+      },
+    })
+  })
+  await page.goto(url + '?tracking=unwanted#market/rune/XMAS/offers')
+  await button(page, 'Share').click()
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-clipboard',
+    'https://runedrop-calendar.vercel.app/#market/rune/XMAS/offers',
+  )
+  await button(page, 'Details').click()
+  await page.locator('.actions button').nth(1).click()
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-clipboard',
+    'https://runedrop-calendar.vercel.app/#market/rune/XMAS',
+  )
+})
+
+test('drag and keyboard scrubbing both select the correct interval on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 850 })
+  await visit(page)
+  await button(page, 'Tomorrow').click()
+  const chart = page.getByRole('slider', { name: 'Select an unlock hour' })
+  const box = (await chart.boundingBox())!
+  await page.mouse.move(box.x + 5, box.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.52, box.y + 12, { steps: 10 })
+  await expect(page.getByRole('tooltip')).toContainText('12:00')
+  await page.mouse.up()
+  const first = page.locator('.block-time').first()
+  await expect(first).toContainText('12:')
+  await chart.press('ArrowRight')
+  await expect(first).toContainText('13:')
+  await chart.press('Home')
+  await expect(first).toContainText('00:')
+  await chart.press('End')
+  await expect(first).toContainText('23:')
 })

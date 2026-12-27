@@ -240,3 +240,99 @@ export function Empty({
     </div>
   )
 }
+
+// One full-size slider gives the entire chart a continuous hit area, including
+// the gaps between bars. A drag previews intervals. Release selects one.
+export function TimePlot({
+  label,
+  values,
+  selected,
+  hovered,
+  hover,
+  select,
+  children,
+}: {
+  label: string
+  values: string[]
+  selected: number
+  hovered: number | null
+  hover: (value: number | null) => void
+  select: (value: number) => void
+  children: ReactNode
+}) {
+  const down = useRef<number | null>(null)
+  const hide = useRef<number>(0)
+  const max = values.length - 1
+  const clamp = (n: number) => Math.max(0, Math.min(n, max))
+  const position = clamp(hovered ?? selected)
+  const at = (e: { currentTarget: HTMLDivElement; clientX: number }) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect()
+    return clamp(Math.floor(((e.clientX - left) / width) * values.length))
+  }
+  useEffect(() => () => window.clearTimeout(hide.current), [])
+  return (
+    <div
+      className="plot-area"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-orientation="horizontal"
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={position}
+      aria-valuetext={values[position]}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        window.clearTimeout(hide.current)
+        down.current = e.pointerId
+        e.currentTarget.setPointerCapture(e.pointerId)
+        hover(at(e))
+      }}
+      onPointerMove={(e) => {
+        if (e.isPrimary && (e.pointerType === 'mouse' || down.current === e.pointerId)) hover(at(e))
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse' && down.current === null) hover(null)
+      }}
+      onPointerUp={(e) => {
+        if (down.current !== e.pointerId) return
+        down.current = null
+        const point = at(e)
+        hover(point)
+        select(point)
+        if (e.pointerType !== 'mouse') hide.current = window.setTimeout(() => hover(null), 1700)
+      }}
+      onPointerCancel={() => {
+        down.current = null
+        hover(null)
+      }}
+      onFocus={(e) => {
+        if (e.target.matches(':focus-visible')) hover(position)
+      }}
+      onBlur={() => hover(null)}
+      onKeyDown={(e) => {
+        const positions: Record<string, number> = {
+          ArrowLeft: position - 1,
+          ArrowDown: position - 1,
+          ArrowRight: position + 1,
+          ArrowUp: position + 1,
+          Home: 0,
+          End: max,
+          PageUp: position + 4,
+          PageDown: position - 4,
+          Enter: position,
+          ' ': position,
+        }
+        if (!Object.hasOwn(positions, e.key)) return
+        e.preventDefault()
+        const point = clamp(positions[e.key])
+        if (point === position && !['Enter', ' ', 'Home', 'End'].includes(e.key)) return
+        window.clearTimeout(hide.current)
+        hover(point)
+        select(point)
+      }}
+    >
+      {children}
+    </div>
+  )
+}

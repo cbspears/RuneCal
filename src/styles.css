@@ -860,8 +860,17 @@ main {
   border-radius: 4px 4px 0 0;
   min-width: 0;
 }
-.bin[aria-disabled='true'] {
-  cursor: default;
+.plot-area[role='slider'] {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: crosshair;
+}
+.plot-area:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 5px;
+}
+.bin.inspecting {
+  box-shadow: 0 2px 0 0 var(--accent-ink);
 }
 .bar {
   display: block;
@@ -877,7 +886,7 @@ main {
 .bar.forecast:not([style*='height: 0%']) + .bar {
   border-radius: 0;
 }
-.plot-area:hover .bin:not(:hover) .bar {
+.plot-area:has(.inspecting) .bin:not(.inspecting) .bar {
   opacity: 0.66;
 }
 .bin.selected .bar:not(.forecast) {
@@ -4000,4 +4009,20 @@ main {
   .highlight-row .tag {
     padding: 3px 5px;
   }
+}
+
+.manual-link {
+  display: grid;
+  gap: 6px;
+  margin-top: 15px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.manual-link input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 8px;
 }

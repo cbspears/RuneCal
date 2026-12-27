@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useApp } from './model'
 import { ActiveMarkets } from './Trading'
-import { Empty, Glyph, Out, Pager, Pick, SaveStar } from './ui'
+import { Empty, Glyph, Out, Pager, Pick, SaveStar, TimePlot } from './ui'
 import { blockOf, canonical, FIRST_SHORT, heightOf, type Etch } from '../shared/types'
 import { DAY, estimatedTime, feeWindows, formatUnits, unlockHeight, type FeeWindow } from '../shared/runes'
 import { clock, dateTime, fmt, marketUrl, saveFile, stamp, txUrl } from './utils'
@@ -117,26 +117,29 @@ function FeeChart({
           <span>{fmt(Math.round(max / 2))}</span>
           <span>0</span>
         </div>
-        <div className="plot-area">
+        <TimePlot
+          label="Select an etching interval"
+          hovered={hover}
+          hover={setHover}
+          selected={selected ? bars.findIndex((b) => b.start === selected.start) : n - 1}
+          values={bars.map(
+            (b) => stamp(b.start, zone) + ', ' + b.items.length + ' etches, ' + fmt(b.amount) + ' sats',
+          )}
+          select={(i) => select(bars[i].start === selected?.start ? null : bars[i])}
+        >
           {bars.map((b, i) => (
-            <button
+            <span
               key={i}
-              className={'bin' + (b.start === selected?.start ? ' selected' : '')}
-              onMouseEnter={() => setHover(i)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
-              aria-pressed={b.start === selected?.start}
-              aria-label={
-                stamp(b.start, zone) + ', ' + b.items.length + ' etches, ' + fmt(b.amount) + ' sats'
+              className={
+                'bin' + (b.start === selected?.start ? ' selected' : '') + (i === hover ? ' inspecting' : '')
               }
-              onClick={() => select(b.start === selected?.start ? null : b)}
+              aria-hidden="true"
             >
               <span
                 className="bar mined"
                 style={{ height: (value(b) / max) * 100 + '%', minHeight: value(b) ? 2 : 0 }}
               />
-            </button>
+            </span>
           ))}
           {active && (
             <div
@@ -149,7 +152,7 @@ function FeeChart({
               <span>{fmt(active.amount)} sats</span>
             </div>
           )}
-        </div>
+        </TimePlot>
       </div>
       <div className="fee-axis">
         {Array.from({ length: 5 }, (_, i) => (

@@ -43,8 +43,10 @@ function useMarket<T extends MarketData>(ticker: string) {
   useEffect(() => {
     let active = true
     let timer: number
+    let running = false
     async function sync() {
-      if (!active) return
+      if (!active || running) return
+      running = true
       busyState(true)
       try {
         const result = await load(ticker)
@@ -55,6 +57,7 @@ function useMarket<T extends MarketData>(ticker: string) {
       } catch {
         if (active) error(true)
       } finally {
+        running = false
         if (active) {
           busyState(false)
           timer = window.setTimeout(
@@ -114,7 +117,7 @@ export function ActiveMarkets() {
             {failed
               ? 'Update unavailable'
               : updated
-                ? 'UniSat · ' + clock(updated, zone) + ' ' + zone
+                ? (data?.stale ? 'Saved · ' : 'UniSat · ') + clock(updated, zone) + ' ' + zone
                 : 'UniSat'}
           </span>
           <button className="icon-button" aria-label="Refresh markets" disabled={busy} onClick={reload}>
@@ -185,7 +188,7 @@ export function ActiveMarkets() {
 export function Offers({ name, id }: { name: string; id: string }) {
   const { zone, now } = useApp()
   const { data, failed, busy, reload } = useMarket<OrderBook>(name)
-  const stale = failed || (!!data && now - data.asOf > 300)
+  const stale = failed || data?.stale || (!!data && now - data.asOf > 300)
   return (
     <div className="order-book">
       <div className="book-head">
@@ -198,7 +201,13 @@ export function Offers({ name, id }: { name: string; id: string }) {
         <div className="order-empty" role="status">
           <Store size={25} />
           <strong>
-            {busy && !data ? 'Checking listings…' : failed ? 'Listings unavailable' : 'No active listings'}
+            {busy && !data
+              ? 'Checking listings…'
+              : failed
+                ? 'Listings unavailable'
+                : stale
+                  ? 'No listings in the last update'
+                  : 'No active listings'}
           </strong>
           <p>
             {failed
