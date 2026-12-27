@@ -1,0 +1,261 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { FeeWindow, Zone } from '../shared/runes'
+import { validTicker } from '../shared/runes'
+import { followChain, nowSeconds, validChain } from '../shared/feed'
+import { blockOf, canonical, FIRST_SHORT, type Chain, type Etch } from '../shared/types'
+import snapshot from '../data/mainnet.json'
+import { readLocal, storeLocal } from './utils'
+
+export const pages = ['Calendar', 'Map', 'Etches', 'Market', 'Watchlist'] as const
+export type Page = (typeof pages)[number]
+export type Sheet = 'search' | 'about' | 'network' | 'market-guide' | null
+type LiveState = Parameters<Parameters<typeof followChain>[1]>[0]
+export interface Model extends LiveState {
+  now: number
+  asOf: number
+  page: Page
+  period: FeeWindow
+  setPeriod: (period: FeeWindow) => void
+  zone: Zone
+  setZone: (zone: Zone) => void
+  open: (ticker: string, view?: 'offers') => void
+  sheet: Sheet
+  show: (type: Sheet) => void
+  ticker: string
+  close: () => void
+  saved: string[]
+  toggle: (name: string) => void
+  etches: Map<string, Etch>
+  remember: (etch: Etch) => void
+  jump: (height: number) => void
+  focus: { height: number } | null
+  clearFocus: () => void
+  toast: (message: string) => void
+  refresh: () => void
+}
+const Context = createContext<Model>(null!)
+export const useApp = () => useContext(Context)
+
+function route() {
+  const [key, path, name = ''] = location.hash.slice(1).split('/')
+  const page = pages.find((x) => x.toLowerCase() === key) || 'Calendar'
+  const ticker = path === 'rune' && validTicker(name) ? canonical(name) : ''
+  return { page, ticker }
+}
+
+function initialChain(): Chain {
+  const cached = readLocal<Chain | null>('mainnet-v2', null)
+  if (validChain(cached) && cached.checked > snapshot.checked) return cached
+  return snapshot
+}
+
+function useLive() {
+  const [state, setState] = useState<LiveState>(() => ({
+    chain: initialChain(),
+    online: false,
+    streaming: false,
+    catchingUp: false,
+  }))
+  const follower = useRef<ReturnType<typeof followChain> | null>(null)
+  useEffect(() => {
+    let lastSaved = ''
+    let disposed = false
+    function start(initial: Chain) {
+      if (disposed) return
+      follower.current = followChain(initial, (data) => {
+        setState(data)
+        const key = [
+          data.chain.tipHash,
+          data.chain.indexed,
+          data.chain.etches.filter((e) => e.fee === null).length,
+        ].join(':')
+        if (data.online && key !== lastSaved) {
+          storeLocal('mainnet-v2', data.chain)
+          lastSaved = key
+        }
+      })
+    }
+    async function initialize() {
+      let initial = state.chain
+      if (__HOSTED__ && location.protocol === 'https:') {
+        try {
+          const res = await fetch('/api/chain', { credentials: 'omit', signal: AbortSignal.timeout(2200) })
+          const shared = res.ok && (await res.json())
+          if (validChain(shared) && shared.checked > initial.checked && shared.indexed >= initial.indexed) {
+            initial = shared
+            if (!disposed) setState((s) => ({ ...s, chain: shared }))
+          }
+        } catch {
+          /* static hosting and offline fallback */
+        }
+      }
+      start(initial)
+    }
+    void initialize()
+    function wake() {
+      if (!document.hidden) follower.current?.refresh()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    return () => {
+      disposed = true
+      follower.current?.stop()
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+    }
+  }, [])
+  return { ...state, refresh: () => follower.current?.refresh() }
+}
+
+export function Provider({ children }: { children: ReactNode }) {
+  const live = useLive()
+  const [{ page, ticker }, setRoute] = useState(route)
+  const [period, setPeriod] = useState<FeeWindow>('24h')
+  const [now, setNow] = useState(nowSeconds)
+  const [sheet, show] = useState<Sheet>(null)
+  const [zone, changeZone] = useState<Zone>(() =>
+    readLocal<Zone>('zone', 'UTC') === 'Local' ? 'Local' : 'UTC',
+  )
+  const [message, setMessage] = useState('')
+  const [focus, setFocus] = useState<{ height: number } | null>(null)
+  const [saved, setSaved] = useState<string[]>(() => {
+    const items = readLocal('watchlist', [])
+    return Array.isArray(items)
+      ? [...new Set(items.filter((item) => typeof item === 'string' && validTicker(item)).map(canonical))]
+      : []
+  })
+  const [historical, setHistorical] = useState(new Map<string, Etch>())
+  const remember = (etch: Etch) => {
+    if (blockOf(etch) >= FIRST_SHORT) return
+    const key = canonical(etch.name)
+    setHistorical((prev) => (prev.get(key)?.tx === etch.tx ? prev : new Map(prev).set(key, etch)))
+  }
+  const etches = useMemo(() => {
+    const result = new Map(historical)
+    for (const e of live.chain.etches) result.set(canonical(e.name), e)
+    return result
+  }, [historical, live.chain.etches])
+  const asOf = live.online ? Math.max(live.chain.checked, now) : live.chain.checked
+  const dismiss = useRef<number>(0)
+  const toast = (s: string) => {
+    setMessage(s)
+    window.clearTimeout(dismiss.current)
+    dismiss.current = window.setTimeout(() => setMessage(''), 2400)
+  }
+  function toggle(name: string) {
+    const key = canonical(name)
+    const has = saved.includes(key)
+    const next = has ? saved.filter((n) => n !== key) : [...saved, key]
+    setSaved(next)
+    const stored = storeLocal('watchlist', next)
+    toast(
+      !stored
+        ? 'Storage unavailable. Changes last for this visit.'
+        : has
+          ? key + ' removed from watchlist'
+          : key + ' added to watchlist',
+    )
+  }
+  const close = () => {
+    show(null)
+    if (ticker) {
+      if (window.history.state?.fromDrop) window.history.back()
+      else {
+        window.history.replaceState(null, '', '#' + page.toLowerCase())
+        setRoute(route())
+      }
+    }
+  }
+  function open(name: string, view?: 'offers') {
+    const hash = '#' + page.toLowerCase() + '/rune/' + canonical(name) + (view === 'offers' ? '/offers' : '')
+    if (ticker) window.history.replaceState(window.history.state, '', hash)
+    else window.history.pushState({ fromDrop: true }, '', hash)
+    show(null)
+    setRoute(route())
+  }
+  function jump(height: number) {
+    show(null)
+    window.history.pushState(null, '', '#calendar')
+    setRoute(route())
+    setFocus({ height })
+  }
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(nowSeconds()), 15000)
+    const onHash = () => {
+      setRoute(route())
+      show(null)
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'runedrop:watchlist') {
+        const items = readLocal<string[]>('watchlist', [])
+        if (Array.isArray(items))
+          setSaved([...new Set(items.filter((x) => typeof x === 'string' && validTicker(x)).map(canonical))])
+      }
+    }
+    window.addEventListener('hashchange', onHash)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+  useEffect(() => {
+    document.title =
+      (ticker ? ticker + ' · ' : '') + 'RuneDrop · ' + (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
+  }, [page, ticker])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        (event.key === '/' || (event.key === 'k' && (event.ctrlKey || event.metaKey))) &&
+        !ticker &&
+        !sheet &&
+        !['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target as Element)?.tagName)
+      ) {
+        event.preventDefault()
+        show('search')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [ticker, sheet])
+  const setZone = (z: Zone) => {
+    changeZone(z)
+    storeLocal('zone', z)
+  }
+  return (
+    <Context.Provider
+      value={{
+        ...live,
+        asOf,
+        now,
+        page,
+        zone,
+        setZone,
+        open,
+        ticker,
+        sheet,
+        show,
+        close,
+        saved,
+        toggle,
+        etches,
+        remember,
+        jump,
+        focus,
+        clearFocus: () => setFocus(null),
+        period,
+        setPeriod,
+        toast,
+      }}
+    >
+      {children}
+      <div role="status" className={'toast' + (message ? ' shown' : '')}>
+        {message}
+      </div>
+    </Context.Provider>
+  )
+}

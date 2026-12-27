@@ -1,0 +1,17 @@
+.git
+.cache
+.vercel
+.env*
+node_modules
+dist
+test-results
+playwright-report
+coverage
+*.log
+*.key
+*.pem
+*.sqlite*
+assets/sunrise.png
+assets/sunrise-original.webp
+
+docs/

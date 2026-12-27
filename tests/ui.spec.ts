@@ -1,0 +1,343 @@
+import { test, expect, type Page } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import chain from '../data/mainnet.json' with { type: 'json' }
+import { canonical, heightOf } from '../shared/types.ts'
+import { dayKey, dropsForDay, namesAt, ranked, shiftDay, unlockHeight } from '../shared/runes.ts'
+
+const require = createRequire(import.meta.url)
+const url = pathToFileURL(resolve('dist/index.html')).href
+const height = heightOf(chain)
+const today = dayKey(chain.checked, 'UTC')
+const block = { height, timestamp: chain.times.at(-1), id: chain.tipHash }
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const errors = new WeakMap<Page, string[]>()
+const broadcasts = new WeakMap<Page, (block: object) => void>()
+
+test.beforeEach(async ({ page }) => {
+  const list: string[] = []
+  errors.set(page, list)
+  page.on('pageerror', (e) => list.push(e.message))
+  await page.clock.setFixedTime(chain.checked * 1000)
+  await page.routeWebSocket(/^wss:/, (socket) => {
+    broadcasts.set(page, (block) => socket.send(JSON.stringify({ block })))
+  })
+  await page.route('https://**/*', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/blocks')) return route.fulfill({ json: [block] })
+    if (path.endsWith('/status'))
+      return route.fulfill({ json: { chain: 'mainnet', height, rune_index: true, runes: 10000 } })
+    return route.fulfill({ status: 404 })
+  })
+})
+test.afterEach(async ({ page }) => {
+  expect(errors.get(page)).toEqual([])
+})
+
+async function visit(page: Page, hash = 'calendar') {
+  await page.goto(url + '#' + hash)
+  await expect(page.locator('footer')).toContainText('Mainnet live')
+}
+async function download(page: Page, name: string) {
+  const file = page.waitForEvent('download')
+  await button(page, name).click()
+  return readFile(await (await file).path(), 'utf-8')
+}
+
+test('day tabs, chart, pagination, block collapse, filters and filtered CSV', async ({ page }) => {
+  await visit(page)
+  const rows = page.locator('.block-row')
+  await expect(rows.first()).toHaveAttribute('data-height', String(height))
+  await button(page, 'Collapse ' + height).click()
+  await expect(rows.first().locator('.ticker')).toHaveCount(0)
+  await button(page, 'Expand ' + height).click()
+  await expect(rows.first().locator('.ticker')).toHaveCount(namesAt(height).length)
+  for (const [label, day] of [
+    ['Yesterday', shiftDay(today, -1)],
+    ['Tomorrow', shiftDay(today, 1)],
+  ]) {
+    await button(page, label).click()
+    await expect(page.getByLabel('Pick a date')).toHaveValue(day)
+    const items = dropsForDay(chain, day, 'UTC', Math.floor(chain.checked / 60) * 60)
+    await expect(rows.first()).toHaveAttribute('data-height', String(items[0].height))
+    await button(page, 'Later').click()
+    await expect(rows.first()).toHaveAttribute('data-height', String(items[4].height))
+    await button(page, 'Earlier').click()
+    await expect(rows.first()).toHaveAttribute('data-height', String(items[0].height))
+    const csv = await download(page, 'Export tickers as CSV')
+    expect(csv.split('\r\n')).toHaveLength(items.flatMap((i) => i.tickers).length + 1)
+  }
+  await page.locator('.timeline .bin').nth(15).click()
+  await expect(rows.first().locator('.block-time')).toContainText('15:')
+  await button(page, 'Filter tickers').click()
+  const needle = (await rows.first().locator('.ticker').first().innerText()).slice(0, 4)
+  await page.getByLabel('Filter by letters').fill(needle.toLowerCase())
+  await expect(page.locator('.ticker')).toHaveCount(1)
+  expect((await download(page, 'Export tickers as CSV')).split('\r\n')[1]).toContain(needle + ',')
+  await page.getByLabel('Filter by letters').fill('ZZZZ')
+  await expect(page.getByText('No matching tickers')).toBeVisible()
+  await button(page, 'Clear filters').click()
+  await page.getByLabel('Pick a date').fill(dayKey(chain.times[0], 'UTC'))
+  await expect(page.locator('.ticker').first()).toHaveText('ZZZZ')
+  await button(page, 'Today').click()
+  await page.getByLabel('Time zone').selectOption('Local')
+  await expect(page.getByLabel('Pick a date')).toHaveValue(dayKey(chain.checked - 5 * 3600, 'UTC'))
+  await page.reload()
+  await expect(page.getByLabel('Time zone')).toHaveValue('Local')
+})
+
+test('keyboard lookup, normalized spacers, real detail, share link, reminder, watch and back', async ({
+  page,
+}) => {
+  await visit(page)
+  await page.keyboard.press('/')
+  const input = page.getByRole('combobox', { name: 'Ticker name' })
+  await expect(input).toBeFocused()
+  await input.fill('B1TC')
+  await expect(page.getByText(/Use 1–26/)).toBeVisible()
+  await input.fill('X•m.as')
+  await input.press('Enter')
+  await expect(page.getByRole('dialog')).toContainText('240,198 sats')
+  await expect(page).toHaveURL(/#calendar\/rune\/XMAS$/)
+  await expect(page.locator('dialog a[href*="/tx/"]')).toHaveAttribute(
+    'href',
+    'https://mempool.space/tx/' + chain.etches.find((e) => e.name === 'XMAS')!.tx,
+  )
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button(page, 'Search tickers').click()
+  await input.fill('b.t.c')
+  await input.press('Enter')
+  await expect(page.getByRole('dialog')).toContainText('Estimated unlock')
+  await button(page, 'Watch BTC').click()
+  const ics = await download(page, 'Calendar')
+  expect(ics).toContain('BEGIN:VCALENDAR')
+  expect(ics).toContain('Bitcoin block ' + unlockHeight('BTC'))
+  await button(page, 'View unlock block in calendar').click()
+  await expect(page.locator('.ticker').filter({ hasText: 'BTC' })).toBeVisible()
+  await page.getByRole('link', { name: /Watchlist/ }).click()
+  await page.reload()
+  await expect(page.locator('.watch-row')).toContainText('BTC')
+  await button(page, 'Remove BTC from watchlist').click()
+  await expect(page.getByText('Watch your first ticker')).toBeVisible()
+  await page.getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('.block-row').first()).toHaveAttribute('data-height', String(height))
+})
+
+test('the top ten and full leaderboard agree for every period, including fee CSV', async ({ page }) => {
+  for (const range of ['Era', '24h', '7d'] as const) {
+    await visit(page)
+    await page.getByLabel('Top etches period').selectOption(range)
+    const leaders = ranked(chain.etches, range, chain.checked, false).slice(0, 10)
+    expect(await page.locator('.rank .rank-name').allInnerTexts()).toEqual(leaders.map((e) => e.name))
+    await page.getByRole('link', { name: 'View all etches' }).click()
+    await expect(button(page, range === 'Era' ? 'Full era' : range)).toHaveAttribute('aria-pressed', 'true')
+    const csv = await download(page, 'Export etches CSV')
+    expect(
+      csv
+        .split('\r\n')
+        .slice(1, 11)
+        .map((s) => s.split(',')[0]),
+    ).toEqual(leaders.map((e) => e.name))
+    await page.getByLabel('Ticker length').selectOption('1–4 letters')
+    const shortCsv = await download(page, 'Export etches CSV')
+    expect(
+      shortCsv
+        .split('\r\n')
+        .slice(1)
+        .every((s) => canonical(s.split(',')[0]).length <= 4),
+    ).toBe(true)
+  }
+  await button(page, 'Etches').click()
+  await page.locator('.bar-chart .bin').first().click()
+  await expect(page.locator('.table-tools .clear-filter')).toBeVisible()
+  await page.locator('.table-tools .clear-filter').click()
+  await page.getByLabel('Filter tickers').fill('xmas')
+  await expect(page.locator('.table-row:not(.table-label)')).toHaveCount(1)
+  await expect(page.locator('.summary')).toContainText('240,198')
+})
+
+test('map drill-down, word density, roving focus and ticker handoff', async ({ page }) => {
+  await visit(page, 'map')
+  await expect(page.locator('.matrix button')).toHaveCount(676)
+  await expect(page.locator('.matrix button[tabindex="0"]')).toHaveCount(1)
+  const first = page.locator('.matrix button').first()
+  await first.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.cell-preview b')).toHaveText('ZY••')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.inspector h2')).toContainText('ZY••')
+  await button(page, 'Prefixes').click()
+  await button(page, 'Words').click()
+  await page.getByLabel('Find a prefix or ticker').fill('go')
+  await button(page, 'Go').click()
+  await expect(page.locator('.inspector h2')).toContainText('GO••')
+  await expect(page.getByLabel('Map names')).toHaveValue('Words')
+  await page.locator('.map-rune button').first().click()
+  await expect(page.getByRole('dialog')).toContainText('Estimated unlock')
+  await button(page, 'Close').click()
+  await page.getByLabel('Find a prefix or ticker').fill('gold')
+  await button(page, 'Go').click()
+  await expect(page).toHaveURL(/#map\/rune\/GOLD$/)
+})
+
+test('market scope, supply, and safe external listing handoff', async ({ page }) => {
+  await visit(page, 'market')
+  await page.getByLabel('Supply').selectOption('Fixed supply')
+  await page.getByLabel('Find an etched ticker').fill('xmas')
+  const card = page.locator('.market-item')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('1,000,000,000')
+  await expect(card.getByRole('link')).toHaveAttribute('href', 'https://unisat.io/runes/market?tick=XMAS')
+  await expect(card.getByRole('link')).toHaveAttribute('rel', 'noopener noreferrer')
+  await button(page, 'Watch XMAS').click()
+  await page.getByLabel('Market scope').selectOption('Watching')
+  await expect(card).toHaveCount(1)
+  await button(page, 'How to list').click()
+  await expect(page.getByRole('dialog')).toContainText('List Rune units')
+})
+
+test('an unavailable network uses the embedded snapshot and recovers on retry', async ({ page }) => {
+  const outage = () => page.route('https://**/*', (r) => r.abort())
+  await outage()
+  await page.goto(url)
+  await expect(page.locator('.sync-warning')).toContainText('Showing saved data')
+  await expect(page.locator('.ticker').first()).toBeVisible()
+  await page.locator('.sync-warning').click()
+  await expect(page.getByRole('dialog')).toContainText('Bitcoin data unavailable')
+  await page.route('https://**/blocks', (route) => route.fulfill({ json: [block] }))
+  await button(page, 'Check now').click()
+  await expect(page.getByRole('dialog')).toContainText('In sync')
+})
+
+test('a live block arrives before ord, then the index catches up', async ({ page }) => {
+  let indexed = height
+  const newBlock = {
+    height: height + 1,
+    id: '2'.repeat(64),
+    previousblockhash: block.id,
+    timestamp: chain.checked,
+  }
+  await page.route('https://**/status', (r) =>
+    r.fulfill({ json: { chain: 'mainnet', height: indexed, rune_index: true, runes: 10000 } }),
+  )
+  await visit(page)
+  await expect.poll(() => typeof broadcasts.get(page)).toBe('function')
+  broadcasts.get(page)!(newBlock)
+  await expect(page.locator('.metrics')).toContainText((height + 1).toLocaleString('en-US'))
+  await expect(page.locator('.chain-status')).toContainText('indexing')
+  await page.route('https://**/blocks', (r) => r.fulfill({ json: [newBlock, block] }))
+  const rows = chain.etches.map((e) => [
+    e.id,
+    {
+      block: Number(e.id.split(':')[0]),
+      number: e.number,
+      spaced_rune: e.name,
+      etching: e.tx,
+      timestamp: e.time,
+      premine: e.premine,
+      divisibility: e.divisibility,
+    },
+  ])
+  await page.route('https://**/blockhash/*', (r) => r.fulfill({ body: newBlock.id }))
+  await page.route('https://**/runes', (r) =>
+    r.fulfill({
+      json: {
+        entries: rows.slice(0, 10).map(([id, entry], i) => [id, { ...(entry as object), number: 9999 - i }]),
+        more: false,
+        next: null,
+      },
+    }),
+  )
+  indexed = height + 1
+  await page.locator('.chain-status').click()
+  await expect(page.getByRole('dialog')).toContainText('1 behind')
+  await button(page, 'Check now').click()
+  await expect(page.getByRole('dialog')).toContainText('In sync')
+})
+
+for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
+  test('responsive navigation, detail and no horizontal overflow at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 830 })
+    await visit(page)
+    if (width % 2 === 0) await button(page, 'Dark mode').click()
+    const check = async () => {
+      await page.evaluate(() => document.fonts.ready)
+      const sizes = await page.evaluate(() => [
+        document.body.scrollWidth,
+        window.innerWidth,
+        ...[
+          ...document.querySelectorAll(
+            'dialog[open],.market-item,.filter-line,.metrics,.head-inner,.tag,.chart-head',
+          ),
+        ]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.className),
+      ])
+      expect(sizes).toEqual([width, width])
+    }
+    await check()
+    await page.locator('.ticker').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await check()
+    await button(page, 'Close').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    for (const name of ['Map', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await expect(page.locator('nav a[aria-current]')).toHaveText(name)
+      await check()
+    }
+  })
+}
+
+for (const theme of ['light', 'dark']) {
+  test('automated accessibility audit in ' + theme + ' mode', async ({ page }) => {
+    test.setTimeout(90_000)
+    await visit(page)
+    if (theme === 'dark') await button(page, 'Dark mode').click()
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+    const audit = async () => {
+      await page.evaluate(() => document.fonts.ready)
+      const failures = await page.evaluate(async () => {
+        const engine = (window as unknown as { axe: typeof import('axe-core') }).axe
+        const result = await engine.run(document)
+        return result.violations.map((v) => [
+          v.id,
+          v.impact,
+          ...v.nodes.slice(0, 2).map((n) => n.target.join(' ')),
+        ])
+      })
+      expect.soft(failures, page.url()).toEqual([])
+    }
+    await audit()
+    for (const name of ['Etches', 'Market', 'Watchlist', 'Map']) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await expect(page.locator('nav a[aria-current]')).toHaveText(name)
+      await audit()
+    }
+    await button(page, 'Search tickers').click()
+    await audit()
+    const input = page.getByRole('combobox', { name: 'Ticker name' })
+    await input.fill('BTC')
+    await input.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('Estimated unlock')
+    await audit()
+  })
+}
+
+test('a calendar highlight opens the full block and retains watch state', async ({ page }) => {
+  await visit(page)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.getByRole('button', { name: /^Highlights/ }).click()
+  const row = page.locator('.highlight-row').first()
+  await expect(row).toBeVisible()
+  const name = await row.locator('b').innerText()
+  await row.locator('.save').click()
+  await expect(row.locator('.save')).toHaveAttribute('aria-pressed', 'true')
+  await row.locator('.highlight-block').click()
+  await expect(page.locator('.block-row').first()).toHaveAttribute('data-height', String(unlockHeight(name)))
+  await expect(page.locator('.ticker.watched')).toHaveText(name)
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
+})

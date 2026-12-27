@@ -1,0 +1,10 @@
+node_modules
+dist
+.cache
+.vercel
+test-results
+playwright-report
+data/
+package-lock.json
+assets/
+public/licenses.txt
