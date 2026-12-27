@@ -64,7 +64,7 @@ export function SaveStar({ name, label = false }: { name: string; label?: boolea
     <button
       className={(label ? 'button secondary ' : 'icon-button ') + 'save' + (isSaved ? ' is-saved' : '')}
       title={title}
-      aria-label={title}
+      aria-label={isSaved && label ? 'Watching ' + name + ' · Remove from watchlist' : title}
       aria-pressed={isSaved}
       onClick={() => toggle(name)}
     >

@@ -1,5 +1,15 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, Grid2X2, Search, ChartBar } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Crosshair,
+  Grid2X2,
+  Search,
+  ChartBar,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import { alphabet, pairs, pattern, prefixMap, words } from '../shared/map'
 import { estimatedTime, minimum, runeName, unlockHeight } from '../shared/runes'
 import { heightOf } from '../shared/types'
@@ -25,6 +35,18 @@ export function TickerMap() {
   const [scope, setScope] = useState<Scope>('Highlights')
   const [start, setStart] = useState(0)
   const matrix = useRef<HTMLDivElement>(null)
+  const [zoomed, zoom] = useState(false)
+  const viewport = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const parent = viewport.current
+    const selected = matrix.current?.querySelector<HTMLElement>('button[tabindex="0"]')
+    if (!parent || !selected || !zoomed) return
+    parent.scrollTo({
+      left: selected.offsetLeft - (parent.clientWidth - selected.offsetWidth) / 2,
+      top: selected.offsetTop - (parent.clientHeight - selected.offsetHeight) / 2,
+      behavior: 'instant',
+    })
+  }, [zoomed, prefix])
   const active = prefix || chosen || current
   const activeIndex = pairs.indexOf(active)
   const area = overview.cells[activeIndex]
@@ -136,10 +158,21 @@ export function TickerMap() {
                 </>
               )}
             </h2>
-            <button className="button small secondary" onClick={() => explore(current)}>
-              <Crosshair size={15} />
-              Latest · {current}
-            </button>
+            <div className="row map-actions">
+              <button
+                className="button small secondary map-zoom"
+                aria-label={zoomed ? 'Overview of full map' : 'Zoom in on map'}
+                title={zoomed ? 'Show full map' : 'Enlarge map'}
+                onClick={() => zoom(!zoomed)}
+              >
+                {zoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
+                <span>{zoomed ? 'Overview' : 'Zoom'}</span>
+              </button>
+              <button className="button small secondary map-latest" onClick={() => explore(current)}>
+                <Crosshair size={15} />
+                Latest · {current}
+              </button>
+            </div>
           </div>
           <div className="map-layers">
             <div className="seg">
@@ -205,65 +238,75 @@ export function TickerMap() {
             </span>
             <span>#{fmt(spot)}</span>
           </div>
-          <div
-            className="matrix"
-            ref={matrix}
-            role="group"
-            aria-label={prefix ? 'Last two letters' : 'First two letters'}
-            onMouseLeave={() => setHover('')}
-          >
-            <span />
-            {descending.map((l) => (
-              <span className={inspectPair[1] === l ? 'lit' : ''} key={l}>
-                {l}
-              </span>
-            ))}
-            {cells.map(({ prefix: pair, unlocked, etched, words: count }, i) => {
-              const key = prefix + pair
-              const state = (prefix ? etches.has(key) : etched > 0)
-                ? 'claimed'
-                : (prefix ? unlockHeight(key) <= tip : unlocked > 0)
-                  ? 'hot'
-                  : 'cold'
-              const density = prefix ? Number(words.has(key)) : Math.sqrt(count / peak)
-              const currentCell = prefix ? live === key : current === pair
-              const position = inspectPair === pair
-              return (
-                <div key={pair} className="cell-contents">
-                  {i % 26 === 0 && <span className={pair[0] === inspectPair[0] ? 'lit' : ''}>{pair[0]}</span>}
-                  <button
-                    style={
-                      layer === 'Words'
-                        ? {
-                            background:
-                              'color-mix(in srgb, var(--purple) ' + density * 100 + '%, var(--cold))',
-                          }
-                        : undefined
-                    }
-                    className={'cell ' + state + (position ? ' hover' : '') + (currentCell ? ' live' : '')}
-                    aria-label={
-                      prefix
-                        ? key + (state === 'cold' ? ', locked' : state === 'hot' ? ', unlocked' : ', etched')
-                        : pair +
-                          ' prefix, ' +
-                          unlocked +
-                          ' unlocked, ' +
-                          etched +
-                          ' etched, ' +
-                          count +
-                          ' words'
-                    }
-                    tabIndex={position ? 0 : -1}
-                    onClick={() => select(pair)}
-                    onMouseEnter={() => setHover(pair)}
-                    onFocus={() => setHover(pair)}
-                    onKeyDown={(e) => keypress(e, i)}
-                  />
-                </div>
-              )
-            })}
+          <div className={'matrix-frame' + (zoomed ? ' zoomed' : '')} ref={viewport}>
+            <div
+              className="matrix"
+              ref={matrix}
+              role="group"
+              aria-label={prefix ? 'Last two letters' : 'First two letters'}
+              onMouseLeave={() => {
+                if (!zoomed) setHover('')
+              }}
+            >
+              <span />
+              {descending.map((l) => (
+                <span className={inspectPair[1] === l ? 'lit' : ''} key={l}>
+                  {l}
+                </span>
+              ))}
+              {cells.map(({ prefix: pair, unlocked, etched, words: count }, i) => {
+                const key = prefix + pair
+                const state = (prefix ? etches.has(key) : etched > 0)
+                  ? 'claimed'
+                  : (prefix ? unlockHeight(key) <= tip : unlocked > 0)
+                    ? 'hot'
+                    : 'cold'
+                const density = prefix ? Number(words.has(key)) : Math.sqrt(count / peak)
+                const currentCell = prefix ? live === key : current === pair
+                const position = inspectPair === pair
+                return (
+                  <div key={pair} className="cell-contents">
+                    {i % 26 === 0 && (
+                      <span className={pair[0] === inspectPair[0] ? 'lit' : ''}>{pair[0]}</span>
+                    )}
+                    <button
+                      style={
+                        layer === 'Words'
+                          ? {
+                              background:
+                                'color-mix(in srgb, var(--purple) ' + density * 100 + '%, var(--cold))',
+                            }
+                          : undefined
+                      }
+                      className={'cell ' + state + (position ? ' hover' : '') + (currentCell ? ' live' : '')}
+                      aria-label={
+                        prefix
+                          ? key +
+                            (state === 'cold' ? ', locked' : state === 'hot' ? ', unlocked' : ', etched')
+                          : pair +
+                            ' prefix, ' +
+                            unlocked +
+                            ' unlocked, ' +
+                            etched +
+                            ' etched, ' +
+                            count +
+                            ' words'
+                      }
+                      tabIndex={position ? 0 : -1}
+                      onClick={() => select(pair)}
+                      onMouseEnter={() => setHover(pair)}
+                      onFocus={() => setHover(pair)}
+                      onKeyDown={(e) => keypress(e, i)}
+                    >
+                      {zoomed && <span>{pair}</span>}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           </div>
           <p className="matrix-help">
+            {zoomed ? 'Scroll across or down to browse. ' : ''}
             {prefix
               ? 'Choose the last two letters to inspect a ticker.'
               : 'Select a square to explore its 676 tickers.'}{' '}

@@ -9,8 +9,8 @@ A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterd
 ## Start with a name
 
 - Press **/** or **Ctrl/⌘ K** and try [XMAS](https://runedrop-calendar.vercel.app/#calendar/rune/XMAS), [ZZZZ](https://runedrop-calendar.vercel.app/#calendar/rune/ZZZZ) or [BTC](https://runedrop-calendar.vercel.app/#calendar/rune/BTC). Optional spacers like `•` and `.` resolve to the same name.
-- Pick an hour to move to its blocks. Solid bars use header times and stripes show forecasts. **Highlights** filters thousands of names down to words, patterns, watched tickers and confirmed etches.
-- Select a square on the map to narrow 456,976 names to a single prefix. Use arrow keys to move between cells. Switch to **Words** to see where short dictionary entries cluster.
+- Pick an hour to move to its blocks. Drag across the chart to preview an interval, or use the arrow keys. Solid bars use header times and stripes show forecasts. **Highlights** filters thousands of names down to words, patterns, watched tickers and confirmed etches.
+- Select a square on the map to narrow 456,976 names to a single prefix. Zoom for labeled squares, scroll in both directions or use the arrow keys. Switch to **Words** to see where short dictionary entries cluster.
 - Save names locally, copy a ticker link, export filtered rows as CSV or download a future unlock as a calendar event. Calendar files capture an estimate at export time and cannot update themselves.
 - Compare fees over 24 hours, seven days or the full tracked period. Click a chart interval to focus the table and export on that period.
 - Open **Listings** on an etched Rune to see up to eight low-priced fixed offers on UniSat. Check the Rune ID, quantities, fees and current orders on UniSat before trading.
