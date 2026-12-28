@@ -38,8 +38,39 @@ assert.ok(script)
 assert.match((await query(script)).headers.get('content-type') ?? '', /javascript/)
 assert.equal((await query('/share.png')).headers.get('content-type'), 'image/png')
 
+assert.match(html, /<html[^>]+data-theme="dark"/)
+const images: Buffer[] = []
+for (const name of ['BTC', 'XMAS']) {
+  const page = await (await query('/rune/' + name)).text()
+  for (const attr of ['og:image', 'twitter:image']) {
+    assert.ok(page.includes('"' + attr + '" content="' + primary + 'cards/' + name + '.png"'))
+  }
+  assert.ok(page.includes('property="og:url" content="' + primary + 'rune/' + name + '"'))
+  const image = await query('/cards/' + name + '.png')
+  assert.equal(image.headers.get('content-type'), 'image/png')
+  const bytes = Buffer.from(await image.arrayBuffer())
+  assert.equal(bytes.readUInt32BE(16), 1200)
+  assert.equal(bytes.readUInt32BE(20), 630)
+  images.push(bytes)
+}
+assert.ok(!images[0].equals(images[1]))
+for (const [path, status] of [
+  ['/rune/b.t.c', 308],
+  ['/rune/NO1', 404],
+  ['/cards/BTC.png', 200],
+] as const) {
+  const response = await fetch(new URL(path, base.origin), {
+    method: 'HEAD',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(16000),
+  })
+  assert.equal(response.status, status, path)
+  if (status === 308) assert.equal(response.headers.get('location'), primary + 'rune/BTC')
+}
+console.log('Dark default, clean URLs and per-ticker social cards verified')
 const data = await (await query('/api/chain')).json()
 assert.ok(validChain(data), 'Invalid Bitcoin snapshot')
+assert.ok(data.runeCount && data.runeCount > 220996, 'Missing all-name Rune count')
 assert.ok(data.etches.some((e) => e.id === '980000:292' && e.fee === 1580))
 const age = Math.floor(Date.now() / 1000) - data.checked
 assert.ok(age < 180, 'Bitcoin snapshot is older than three minutes')

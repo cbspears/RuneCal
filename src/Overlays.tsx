@@ -423,6 +423,10 @@ function CardPreview({ name, dismiss }: { name: string; dismiss: () => void }) {
           <X size={15} />
         </button>
       </div>
+      <p className="embed-hint">
+        Paste the ticker link into your post or chat. Apps with link previews enabled load this card
+        automatically.
+      </p>
       {failed ? (
         <p className="detail-note">Preview unavailable. The ticker link still works.</p>
       ) : (
@@ -557,6 +561,21 @@ function AboutSheet() {
           Solid bars use Bitcoin block timestamps. Stripes show estimates at ten minutes per future block.
           Pick an hour to browse its drops. The UTC menu also offers your device’s local time.
         </p>
+        <h3>What makes a pick?</h3>
+        <p>
+          Picks highlights recognizable words, memes, crypto references and letter patterns. It also checks
+          related names against confirmed etches. A sparkle on an upcoming ticker marks an editorial pick.
+        </p>
+        <h3>What’s an unlock era?</h3>
+        <p>
+          The protocol unlocks one name length per 17,500 blocks. Eras tracks all twelve lengths and compares
+          activity using every new Rune etched during each period, including longer names.
+        </p>
+        <h3>How do I share a ticker?</h3>
+        <p>
+          Open the ticker and select Share to copy its link. The preview includes the ticker’s own artwork.
+          Choose Save PNG to keep the image.
+        </p>
         <h3>What fees are ranked?</h3>
         <p>
           The full fee of each confirmed etching transaction, in satoshis, excluding separate commitment and
@@ -606,6 +625,12 @@ function NetworkSheet() {
         <dd>
           {stamp(chain.checked, zone)} {zone}
         </dd>
+        {chain.runeCount !== undefined && (
+          <>
+            <dt>Etches since launch</dt>
+            <dd>{fmt(chain.runeCount - 1)}</dd>
+          </>
+        )}
         <dt>Verified fees</dt>
         <dd>
           {fmt(chain.etches.filter((e) => e.fee !== null).length)} of {fmt(chain.etches.length)}

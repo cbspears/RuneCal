@@ -1,0 +1,164 @@
+[
+  {
+    "start": 840144,
+    "number": 3341,
+    "previous": "840143:4416",
+    "first": "840144:33",
+    "z": {
+      "name": "ZZZZZZZZZZZZ",
+      "id": "840000:337",
+      "number": 249,
+      "tx": "26072d4b78f0eb62418677b5a72950550a8fe226e37f5d08241283df1776cdb3",
+      "time": 1713571767,
+      "premine": "210000000000",
+      "divisibility": 2,
+      "mintTerms": true,
+      "fee": 327191,
+      "vsize": 239
+    }
+  },
+  {
+    "start": 857644,
+    "number": 96082,
+    "previous": "857643:2270",
+    "first": "857646:405",
+    "z": {
+      "name": "ZZZZZZZZZZZ",
+      "id": "857502:486",
+      "number": 95548,
+      "tx": "4c9fd113124fc1cb229ef357ddd67fd5cb2658c62e709667e71de8721508a454",
+      "time": 1724090225,
+      "premine": "2100000",
+      "divisibility": 0,
+      "mintTerms": true,
+      "fee": 1644,
+      "vsize": 224
+    }
+  },
+  {
+    "start": 875144,
+    "number": 154289,
+    "previous": "875141:3771",
+    "first": "875147:1629",
+    "z": {
+      "name": "ZZZZZZZZZZ",
+      "id": "875043:2913",
+      "number": 154078,
+      "tx": "234a76ecd0abdecf92409762978a203d63768e41efaaf40689386edbec8f0e9b",
+      "time": 1734372876,
+      "premine": "0",
+      "divisibility": 0,
+      "mintTerms": true,
+      "fee": 995,
+      "vsize": 168
+    }
+  },
+  {
+    "start": 892644,
+    "number": 177275,
+    "previous": "892635:4336",
+    "first": "892681:1826",
+    "z": {
+      "name": "ZZZZZZZZZ",
+      "id": "892635:4260",
+      "number": 177273,
+      "tx": "78dfcea531cc8c699460242f14545d094e802ee8afb99d961bea07955b1a66a5",
+      "time": 1744781942,
+      "premine": "1",
+      "divisibility": 0,
+      "mintTerms": false,
+      "fee": 1978,
+      "vsize": 989
+    }
+  },
+  {
+    "start": 910144,
+    "number": 181990,
+    "previous": "910137:2442",
+    "first": "910147:4061",
+    "z": {
+      "name": "ZZZZZZZZ",
+      "id": "912431:660",
+      "number": 206526,
+      "tx": "165cfeef9b8dc56b08651bab3ea34535344590d1fab9c8d3c072280a032d1f4f",
+      "time": 1756569938,
+      "premine": "1000000000",
+      "divisibility": 0,
+      "mintTerms": false,
+      "fee": 394,
+      "vsize": 166
+    }
+  },
+  {
+    "start": 927644,
+    "number": 209074,
+    "previous": "927639:882",
+    "first": "927675:219",
+    "z": {
+      "name": "ZZZZZZZ",
+      "id": "927500:732",
+      "number": 209040,
+      "tx": "1290e762d5f8a8a9830df1a57ba742b51ba55e122f3f24a75a4d7c6bdea67f80",
+      "time": 1765498452,
+      "premine": "1000000000000",
+      "divisibility": 3,
+      "mintTerms": false,
+      "fee": 510,
+      "vsize": 253
+    }
+  },
+  {
+    "start": 945144,
+    "number": 210508,
+    "previous": "945140:875",
+    "first": "945240:4284",
+    "z": {
+      "name": "ZZZZZZ",
+      "id": "945000:378",
+      "number": 210504,
+      "tx": "0a4d68c70f9472a802117b747a70834cb0f0707c57c8e65733a61707158e33c3",
+      "time": 1776152105,
+      "premine": "1000000000000",
+      "divisibility": 3,
+      "mintTerms": false,
+      "fee": 600,
+      "vsize": 197
+    }
+  },
+  {
+    "start": 962644,
+    "number": 213820,
+    "previous": "962642:1685",
+    "first": "962644:4191",
+    "z": {
+      "name": "ZZZZZ",
+      "id": "962553:1877",
+      "number": 213816,
+      "tx": "41cbea2c86d34206e05103707424b6e32ebe2cbabcbd74f99ea8e2aaee7cec4d",
+      "time": 1786787198,
+      "premine": "88888888888888000000000000000000",
+      "divisibility": 18,
+      "mintTerms": true,
+      "fee": 222,
+      "vsize": 191
+    }
+  },
+  {
+    "start": 980144,
+    "number": 221633,
+    "previous": "980143:7458",
+    "first": "980144:38",
+    "z": {
+      "name": "ZZZZ",
+      "id": "980000:292",
+      "number": 220996,
+      "tx": "d332e6b23d742c502a0d37a17ad5520b5b7a13bcf7c288cf05d3d6bafa406925",
+      "time": 1797180399,
+      "premine": "2100000000",
+      "divisibility": 2,
+      "mintTerms": false,
+      "fee": 1580,
+      "vsize": 259
+    }
+  }
+]

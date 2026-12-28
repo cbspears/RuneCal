@@ -2,6 +2,7 @@ import { canonical, FIRST_SHORT, heightOf, type Chain, type Etch } from './types
 
 export const GENESIS = 840_000
 export const INTERVAL = 17_500
+export const QUARTER = INTERVAL / 4
 export const LAST_UNLOCK = GENESIS + 12 * INTERVAL - 1
 export const BLOCK_SECONDS = 600
 export const DAY = 86_400

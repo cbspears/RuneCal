@@ -9,6 +9,8 @@ import {
   Clock3,
   Grid2X2,
   Moon,
+  Layers3,
+  Sparkles,
   Radio,
   Search,
   Star,
@@ -18,6 +20,8 @@ import {
 } from 'lucide-react'
 import { TickerMap } from './Map'
 import { Calendar } from './Calendar'
+import { Eras } from './Eras'
+import { Picks } from './Picks'
 import { Etches, Market, Watchlist } from './Explore'
 import { Overlays } from './Overlays'
 import { pages, Provider, useApp } from './model'
@@ -27,12 +31,15 @@ import { heightOf } from '../shared/types'
 import { namesAt } from '../shared/runes'
 import { nowSeconds } from '../shared/feed'
 import './styles.css'
+import './discovery.css'
 
 function Header() {
   const { page, saved, show } = useApp()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme !== 'light')
   const icons = {
     Calendar: CalendarDays,
+    Eras: Layers3,
+    Picks: Sparkles,
     Map: Grid2X2,
     Etches: ChartNoAxesColumn,
     Market: Store,
@@ -190,6 +197,8 @@ function App() {
           </button>
         )}
         {page === 'Calendar' && <Calendar />}
+        {page === 'Picks' && <Picks />}
+        {page === 'Eras' && <Eras />}
         {page === 'Map' && <TickerMap />}
         {page === 'Etches' && <Etches />}
         {page === 'Market' && <Market />}

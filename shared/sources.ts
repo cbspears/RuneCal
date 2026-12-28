@@ -1,4 +1,5 @@
 import { blockOf, canonical, FIRST_SHORT, heightOf, type Chain, type Etch, type RuneInfo } from './types.js'
+import { GENESIS, INTERVAL, LAST_UNLOCK, QUARTER } from './runes.js'
 
 const env = typeof process === 'undefined' ? {} : process.env
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -238,6 +239,25 @@ export async function collectEtches(
   minimumCount = 0,
 ) {
   const found = new Map<string, Etch>()
+  // The index is newest first, with a consecutive number for every etch.
+  // Save counts at exact cutoffs before filtering out reserved names. This
+  // also handles an ord server ahead of our tip and quarters with no etches.
+  const boundaries: Record<number, number> = {}
+  const cutoffs: number[] = []
+  for (let boundary = FIRST_SHORT; boundary <= Math.min(to + 1, LAST_UNLOCK + 1); boundary += QUARTER) {
+    if (boundary >= from) cutoffs.push(boundary)
+    if (
+      (boundary - GENESIS) % INTERVAL === 0 &&
+      boundary <= LAST_UNLOCK &&
+      boundary + 144 >= from &&
+      boundary + 144 <= to + 1
+    )
+      cutoffs.push(boundary + 144)
+  }
+  let runeCount: number | undefined
+  function resultSet() {
+    return { etches: [...found.values()], runeCount, boundaries }
+  }
   let page = 0
   let last = Infinity
   while (true) {
@@ -245,9 +265,15 @@ export async function collectEtches(
     if (!result.entries.length) throw new Error('Empty ord page')
     if (page === 0 && result.entries[0][1].number + 1 < minimumCount) throw new Error('Stale ord page')
     for (const [id, entry] of result.entries) {
+      if (!Number.isSafeInteger(entry.number) || entry.number < 0 || !Number.isSafeInteger(entry.block))
+        throw new Error('Invalid ord sequence')
       if (entry.number < last - 1 && last !== Infinity) throw new Error('Gap in ord pages')
       last = Math.min(entry.number, last)
-      if (entry.block < from) return [...found.values()]
+      if (entry.block <= to) runeCount ??= entry.number + 1
+      while (cutoffs.length && entry.block < cutoffs.at(-1)!) {
+        boundaries[cutoffs.pop()!] = entry.number + 1
+      }
+      if (entry.block < from) return resultSet()
       // Automatically assigned reserved names begin at 27 letters. They are
       // not user-chosen tickers. Page boundaries may repeat a record.
       if (entry.block > to || canonical(entry.spaced_rune).length > 26) continue
@@ -259,5 +285,5 @@ export async function collectEtches(
     page = result.next
     await sleep(400)
   }
-  return [...found.values()]
+  return resultSet()
 }

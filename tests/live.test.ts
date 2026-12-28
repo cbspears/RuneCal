@@ -90,9 +90,10 @@ test('paged Rune index ignores reserved names and adjacent duplicates', async (t
   )
   const result = await collectEtches(h, h)
   assert.deepEqual(
-    result.map((e) => e.name),
+    result.etches.map((e) => e.name),
     ['XYZ•A', 'ZZAA'],
   )
+  assert.equal(result.runeCount, 10000)
 })
 
 test('truncated pagination does not silently report an incomplete index', async (t) => {

@@ -17,6 +17,10 @@ export interface Chain {
   tipHash: string
   /** Short-name index is complete to this height, independent of the Bitcoin tip. */
   indexed: number
+  /** All ord entries through indexed, including reserved names and the protocol entry. */
+  runeCount?: number
+  /** Rune counts at quarter and first-144-block boundaries, including any auto-assigned names. */
+  boundaries?: Record<number, number>
   etches: Etch[]
   /** Last successful Bitcoin headers check, in seconds. */
   checked: number

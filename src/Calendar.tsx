@@ -21,6 +21,9 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from './model'
+import { EraSummary } from './Eras'
+import { PickPreview } from './Picks'
+import { editorialNote } from '../shared/picks'
 import { Empty, Glyph, Out, Pick, SaveStar, TimePlot } from './ui'
 import {
   dayKey,
@@ -33,7 +36,6 @@ import {
   shiftDay,
   type Drop,
   type Zone,
-  unlockHeight,
 } from '../shared/runes'
 import { FIRST_SHORT, heightOf } from '../shared/types'
 import { blockUrl, clock, exportDay, fmt, shortDate, txUrl } from './utils'
@@ -207,18 +209,25 @@ function BlockRow({ block }: { block: Drop }) {
         <div className="ticker-grid">
           {block.tickers.map((t) => {
             const etched = etches.has(t)
+            const note = block.estimated ? editorialNote(t) : undefined
             const watched = saved.includes(t)
             const state = etched ? 'etched' : block.estimated ? 'upcoming' : 'unlocked'
             return (
               <button
-                className={'ticker ' + state + (watched ? ' watched' : '')}
+                className={'ticker ' + state + (watched ? ' watched' : note ? ' featured-name' : '')}
                 key={t}
-                aria-label={t + ', ' + state}
-                title={t + (etched ? ' · Etched' : watched ? ' · Watching' : '')}
+                aria-label={t + ', ' + state + (note ? ', editorial pick' : '')}
+                title={t + (etched ? ' · Etched' : watched ? ' · Watching' : note ? ' · ' + note : '')}
                 onClick={() => open(t)}
               >
                 {t}
-                {watched ? <Star size={10} fill="currentColor" /> : etched && <i />}
+                {watched ? (
+                  <Star size={10} fill="currentColor" />
+                ) : etched ? (
+                  <i />
+                ) : (
+                  note && <Sparkles size={10} />
+                )}
               </button>
             )
           })}
@@ -232,7 +241,9 @@ function HighlightRows({ blocks, reveal }: { blocks: Drop[]; reveal: (height: nu
   const { open, zone, etches } = useApp()
   return (
     <div className="highlight-list">
-      <div className="highlight-note">Words, patterns, etches and names you watch. Times in {zone}.</div>
+      <div className="highlight-note">
+        Picks, words, patterns, etches and names you watch. Times in {zone}.
+      </div>
       {blocks.flatMap((block) =>
         block.tickers.map((name) => {
           const etched = etches.has(name)
@@ -241,7 +252,10 @@ function HighlightRows({ blocks, reveal }: { blocks: Drop[]; reveal: (height: nu
               <button className="highlight-name" onClick={() => open(name)}>
                 <Glyph name={name} size={30} />
                 <b>{name}</b>
-                <span>{classify(name) || (etched ? 'Etch' : 'Watching')}</span>
+                <span>
+                  {(block.estimated && editorialNote(name) ? 'Pick' : classify(name)) ||
+                    (etched ? 'Etch' : 'Watching')}
+                </span>
               </button>
               <span className={'tag ' + (etched ? 'violet' : block.estimated ? 'later' : 'ready')}>
                 {etched ? 'Etched' : block.estimated ? 'Upcoming' : 'Unlocked'}
@@ -349,7 +363,9 @@ function DropPanel() {
       matching
         .map((b) => ({
           ...b,
-          tickers: b.tickers.filter((t) => classify(t) || etches.has(t) || saved.includes(t)),
+          tickers: b.tickers.filter(
+            (t) => classify(t) || (b.estimated && editorialNote(t)) || etches.has(t) || saved.includes(t),
+          ),
         }))
         .filter((b) => b.tickers.length),
     [matching, etches, saved],
@@ -471,7 +487,7 @@ function DropPanel() {
               setPin(false)
               changeMode('All')
             }}
-            title="Words, patterns, etched and watched tickers"
+            title="Picks, words, patterns, etched and watched tickers"
           >
             <Sparkles size={14} />
             Highlights <b>{fmt(highlightedCount)}</b>
@@ -695,66 +711,17 @@ function TopEtches() {
   )
 }
 
-function Phase() {
-  const { chain, open, zone, asOf } = useApp()
-  const active = heightOf(chain)
-  const phases = [4, 3, 2, 1].map((n) => {
-    const name = 'Z'.repeat(n)
-    const start = unlockHeight(name)
-    const when = estimatedTime(chain, start, asOf)!
-    return { n, name, start, when }
-  })
-  const current = phases.filter((p) => p.start <= active).at(-1) ?? phases[0]
-  const end = phases.find((p) => p.start > active)?.start ?? LAST_UNLOCK
-  const progress = Math.min(100, ((active - current.start + 1) / (end - current.start + 1)) * 100)
-  return (
-    <section className="panel phases">
-      <div className="panel-heading">
-        <h2>
-          <Box className="accent" size={20} />
-          Unlock eras
-        </h2>
-        <span className="mono">{progress.toFixed(1)}%</span>
-      </div>
-      <div
-        className="phase-progress"
-        role="progressbar"
-        aria-label="Current unlock era"
-        aria-valuenow={Number(progress.toFixed(1))}
-      >
-        <i style={{ width: progress + '%' }} />
-      </div>
-      {phases.map((p) => (
-        <button
-          className={'phase' + (p.n === current.n ? ' current' : '')}
-          key={p.n}
-          onClick={() => open(p.name)}
-        >
-          <span className="era-letters">{p.name}</span>
-          <b>
-            {p.n} letter{p.n === 1 ? '' : 's'}
-          </b>
-          <span>
-            {p.n === current.n
-              ? 'Current'
-              : (p.start > active ? '~' : '') +
-                shortDate(dayKey(p.when, zone), { month: 'short', year: 'numeric' })}
-          </span>
-          <ChevronRight size={14} />
-        </button>
-      ))}
-    </section>
-  )
-}
-
 export function Calendar() {
   const { show } = useApp()
   return (
     <div className="dashboard">
-      <DropPanel />
+      <div className="calendar-stack">
+        <DropPanel />
+        <PickPreview />
+      </div>
       <aside className="side">
         <TopEtches />
-        <Phase />
+        <EraSummary />
         <button className="small-action" onClick={() => show('search')}>
           <Star size={16} />
           Find a ticker to watch

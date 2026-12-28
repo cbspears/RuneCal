@@ -5,9 +5,10 @@ import { pathTicker, runePath } from '../shared/links'
 import { followChain, nowSeconds, validChain } from '../shared/feed'
 import { blockOf, canonical, FIRST_SHORT, type Chain, type Etch } from '../shared/types'
 import snapshot from '../data/mainnet.json'
+import { historicalEtches } from '../shared/eras'
 import { readLocal, storeLocal } from './utils'
 
-export const pages = ['Calendar', 'Map', 'Etches', 'Market', 'Watchlist'] as const
+export const pages = ['Calendar', 'Picks', 'Map', 'Eras', 'Etches', 'Market', 'Watchlist'] as const
 export type Page = (typeof pages)[number]
 export type Sheet = 'search' | 'about' | 'network' | 'market-guide' | 'transfer' | null
 type LiveState = Parameters<Parameters<typeof followChain>[1]>[0]
@@ -15,6 +16,8 @@ export interface Model extends LiveState {
   now: number
   asOf: number
   page: Page
+  section: string
+  choose: (section: string) => void
   period: FeeWindow
   setPeriod: (period: FeeWindow) => void
   zone: Zone
@@ -54,11 +57,12 @@ function route() {
   const legacy = part === 'rune' && validTicker(name)
   const ticker = legacy ? canonical(name) : usePaths ? pathTicker(location.pathname) : ''
   const offers = legacy ? tab === 'offers' : part === 'offers'
-  return { page, ticker, offers }
+  const section = ticker ? window.history.state?.section || '' : part || ''
+  return { page, ticker, offers, section }
 }
 
 function initialChain(): Chain {
-  const cached = readLocal<Chain | null>('mainnet-v2', null)
+  const cached = readLocal<Chain | null>('mainnet-v3', null)
   if (validChain(cached) && cached.checked > snapshot.checked) return cached
   return snapshot
 }
@@ -84,7 +88,7 @@ function useLive() {
           data.chain.etches.filter((e) => e.fee === null).length,
         ].join(':')
         if (data.online && key !== lastSaved) {
-          storeLocal('mainnet-v2', data.chain)
+          storeLocal('mainnet-v3', data.chain)
           lastSaved = key
         }
       })
@@ -130,7 +134,7 @@ function localWatchlist() {
 
 export function Provider({ children }: { children: ReactNode }) {
   const live = useLive()
-  const [{ page, ticker, offers }, setRoute] = useState(route)
+  const [{ page, ticker, offers, section }, setRoute] = useState(route)
   const [period, setPeriod] = useState<FeeWindow>('24h')
   const [now, setNow] = useState(nowSeconds)
   const [sheet, show] = useState<Sheet>(null)
@@ -140,7 +144,9 @@ export function Provider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState('')
   const [focus, setFocus] = useState<{ height: number } | null>(null)
   const [saved, setSaved] = useState<string[]>(localWatchlist)
-  const [historical, setHistorical] = useState(new Map<string, Etch>())
+  const [historical, setHistorical] = useState(
+    () => new Map<string, Etch>(historicalEtches.map((e) => [canonical(e.name), e])),
+  )
   const remember = (etch: Etch) => {
     if (blockOf(etch) >= FIRST_SHORT) return
     const key = canonical(etch.name)
@@ -184,10 +190,14 @@ export function Provider({ children }: { children: ReactNode }) {
       }
     }
   }
+  function choose(next: string) {
+    window.history.replaceState(null, '', pagePath(page) + '/' + next)
+    setRoute(route())
+  }
   function open(name: string, view?: 'offers') {
     const hash = tickerPath(name, page, view === 'offers')
     if (ticker) window.history.replaceState(window.history.state, '', hash)
-    else window.history.pushState({ fromDrop: true }, '', hash)
+    else window.history.pushState({ fromDrop: true, section }, '', hash)
     show(null)
     setRoute(route())
   }
@@ -253,6 +263,8 @@ export function Provider({ children }: { children: ReactNode }) {
         asOf,
         now,
         page,
+        section,
+        choose,
         zone,
         setZone,
         open,

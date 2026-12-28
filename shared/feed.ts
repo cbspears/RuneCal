@@ -1,4 +1,4 @@
-import { validTicker } from './runes.js'
+import { INTERVAL, LAST_UNLOCK, QUARTER, validTicker } from './runes.js'
 import { blockOf, FIRST_SHORT, heightOf, type Chain, type Etch } from './types.js'
 import {
   collectEtches,
@@ -20,6 +20,21 @@ export function validChain(chain: Chain | null | undefined): chain is Chain {
     Number.isInteger(chain.indexed) &&
     chain.indexed >= FIRST_SHORT - 1 &&
     chain.indexed <= heightOf(chain) &&
+    (chain.runeCount === undefined || (Number.isSafeInteger(chain.runeCount) && chain.runeCount > 0)) &&
+    (chain.boundaries === undefined ||
+      (!!chain.boundaries &&
+        typeof chain.boundaries === 'object' &&
+        !Array.isArray(chain.boundaries) &&
+        Object.entries(chain.boundaries).every(
+          ([height, count]) =>
+            Number(height) >= FIRST_SHORT &&
+            Number(height) <= Math.min(chain.indexed + 1, LAST_UNLOCK + 1) &&
+            ((Number(height) - FIRST_SHORT) % QUARTER === 0 ||
+              (Number(height) - FIRST_SHORT) % INTERVAL === 144) &&
+            Number.isSafeInteger(count) &&
+            count > 0 &&
+            count <= (chain.runeCount ?? Infinity),
+        ))) &&
     Number.isInteger(chain.checked) &&
     chain.checked > 0 &&
     chain.checked <= nowSeconds() + 60 &&
@@ -62,7 +77,7 @@ export async function checkBlocks(chain: Chain, signal?: Header) {
   return {
     ...chain,
     ...fields,
-    ...(reorganized ? { etches: [], indexed: FIRST_SHORT - 1 } : {}),
+    ...(reorganized ? { etches: [], indexed: FIRST_SHORT - 1, runeCount: undefined, boundaries: {} } : {}),
   }
 }
 
@@ -71,19 +86,25 @@ export async function checkEtches(chain: Chain) {
   const through = Math.min(heightOf(chain), status.height)
   if (through <= chain.indexed) return chain
   const from = Math.max(chain.indexed - 5, FIRST_SHORT)
-  const [entries] = await Promise.all([
+  const [batch] = await Promise.all([
     collectEtches(from, through, undefined, status.count),
     through === heightOf(chain) && verifyIndexBlock(through, chain.tipHash),
   ])
   const prev = new Map(chain.etches.map((e) => [e.tx, e]))
-  const next = entries.map((e) => {
+  const next = batch.etches.map((e) => {
     if (chain.times[blockOf(e) - FIRST_SHORT] !== e.time) {
       throw new Error('Waiting for Bitcoin and ord to agree')
     }
     const known = prev.get(e.tx)
     return known?.id === e.id ? known : e
   })
-  return { ...chain, indexed: through, etches: [...next, ...chain.etches.filter((e) => blockOf(e) < from)] }
+  return {
+    ...chain,
+    indexed: through,
+    runeCount: batch.runeCount,
+    boundaries: { ...chain.boundaries, ...batch.boundaries },
+    etches: [...next, ...chain.etches.filter((e) => blockOf(e) < from)],
+  }
 }
 
 export function updateFee(chain: Chain, etch: Etch) {

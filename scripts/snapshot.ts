@@ -43,8 +43,10 @@ const chain: Chain = {
   tipHash: headers.tipHash,
   checked: headers.checked,
   indexed: through,
+  runeCount: latest.runeCount,
+  boundaries: { ...base?.boundaries, ...latest.boundaries },
   etches: [
-    ...latest.map((e) => {
+    ...latest.etches.map((e) => {
       const old = known.get(e.tx)
       return old?.id === e.id ? { ...e, fee: old.fee, vsize: old.vsize } : e
     }),

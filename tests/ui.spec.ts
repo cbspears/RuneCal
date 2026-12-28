@@ -288,7 +288,7 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
     await check()
     await button(page, 'Close').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    for (const name of ['Map', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
+    for (const name of ['Picks', 'Map', 'Eras', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.locator('nav a[aria-current]')).toHaveText(name)
       await check()
@@ -316,7 +316,7 @@ for (const theme of ['light', 'dark']) {
       expect.soft(failures, page.url()).toEqual([])
     }
     await audit()
-    for (const name of ['Etches', 'Market', 'Watchlist', 'Map']) {
+    for (const name of ['Etches', 'Market', 'Watchlist', 'Map', 'Picks', 'Eras']) {
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.locator('nav a[aria-current]')).toHaveText(name)
       await audit()
@@ -429,7 +429,7 @@ test('the RuneCal brand and canonical links stay consistent on every page', asyn
   await button(page, 'How RuneCal works').click()
   await expect(page.getByRole('dialog', { name: 'About RuneCal' })).toBeVisible()
   await button(page, 'Close').click()
-  for (const name of ['Map', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
+  for (const name of ['Picks', 'Map', 'Eras', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
     await page.getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveTitle('RuneCal · ' + (name === 'Calendar' ? 'Bitcoin Rune Calendar' : name))
     await expect(page.locator('body')).not.toContainText(/runedrop/i)
@@ -497,7 +497,7 @@ test('watchlist transfer previews a local text file and merges only validated ne
 
 test('a blocked storage API and a corrupted saved snapshot are safe', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('runecal:mainnet-v2', JSON.stringify({ times: [1], etches: [null] }))
+    localStorage.setItem('runecal:mainnet-v3', JSON.stringify({ times: [1], etches: [null] }))
     localStorage.setItem('runecal:watchlist', '{')
     Storage.prototype.setItem = () => {
       throw new Error('Storage blocked')
@@ -521,6 +521,7 @@ test('sharing strips local paths and query strings and keeps the selected view',
   })
   await page.goto(url + '?tracking=unwanted#market/rune/XMAS/offers')
   await button(page, 'Share').click()
+  await expect(page.locator('.embed-hint')).toContainText('load this card automatically')
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
     'https://runecal.com/rune/XMAS#market/offers',
@@ -579,4 +580,120 @@ test('first visit defaults to dark and a light selection persists before app sta
   await page.reload()
   await expect(button(page, 'Dark mode')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+})
+
+test('era inspector, complete and partial bars, first-name transactions and exact CSV export', async ({
+  page,
+}) => {
+  await visit(page)
+  await expect(page.getByRole('progressbar', { name: 'Current unlock era' })).toHaveAttribute(
+    'aria-valuemax',
+    '17500',
+  )
+  await expect(page.locator('.summary-leader').first()).toContainText('95,522')
+  await page.getByRole('link', { name: 'Explore all 12 eras' }).click()
+  await expect(page.locator('.path-track button')).toHaveCount(12)
+  await expect(page.locator('.era-detail')).toContainText('4-letter era')
+  await page.locator('.era-bar[data-length="12"]').click()
+  await expect(page.locator('.era-detail')).toContainText('95,428,956,661,682,176')
+  await expect(page.locator('.quarter-chart')).toContainText('70,077')
+  await expect(page.locator('.era-z')).toContainText('327,191 sats')
+  await expect(page.locator('.era-z a')).toHaveAttribute('href', /mempool.space\/tx\/[a-f0-9]{64}/)
+  await button(page, 'First 144 blocks').click()
+  await expect(page.locator('button.era-bar').nth(1)).toHaveAttribute('data-length', '4')
+  await expect(page.locator('button.era-bar').nth(1)).toContainText('637')
+  await button(page, 'Highest first').click()
+  await expect(page.locator('button.era-bar').nth(1)).toHaveAttribute('data-length', '11')
+  await button(page, 'First name fee').click()
+  await expect(page.locator('.era-bar[data-length="4"]')).toContainText('1,580')
+  await page.locator('.path-track button').last().click()
+  await expect(page.locator('.era-detail')).toContainText('1-letter era')
+  await expect(page.locator('.era-limits')).toContainText('#1,033,173')
+  await page.locator('.era-limits button').first().click()
+  await expect(page.getByRole('dialog')).toContainText('1,033,173')
+  await button(page, 'Close').click()
+  await expect(page).toHaveURL(/#eras\/1$/)
+  await expect(page.locator('.era-detail')).toContainText('1-letter era')
+  const rows = (await download(page, 'Export CSV')).split('\r\n')
+  expect(rows).toHaveLength(13)
+  expect(rows[1].split(',').slice(6, 12)).toEqual([
+    '95428956661682176',
+    '95428956661682176',
+    '17500',
+    '95522',
+    '3340',
+    '327191',
+  ])
+  expect(rows[12].split(',')[9]).toBe('')
+})
+
+test('Picks switch windows, save, sort, filter, inspect evidence and recover context on close', async ({
+  page,
+}) => {
+  await visit(page, 'picks')
+  await expect(page.locator('.pick-windows button')).toHaveCount(4)
+  const feature = page.locator('.pick-feature')
+  await expect(page.getByText('What got etched?')).toBeVisible()
+  await page.locator('.signal-chart summary').click()
+  await expect(page.locator('.signal-chart details')).toContainText('143 more')
+  await page.locator('.pick-windows button').nth(1).click()
+  await expect(page).toHaveURL(/#picks\/7d$/)
+  const name = await feature.getAttribute('data-name')
+  expect(unlockHeight(name!)).toBeGreaterThan(height)
+  expect(unlockHeight(name!)).toBeLessThanOrEqual(height + 1008)
+  await feature.locator('.save').click()
+  await expect(page.locator('.discovery-row').first().locator('.save')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByLabel('Sort picks').selectOption('Next unlock')
+  const heights = (
+    await page.locator('.discovery-row').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-name')!))
+  ).map(unlockHeight)
+  expect(heights).toEqual([...heights].sort((a, b) => a - b))
+  await page.getByLabel('Filter picks by signal').selectOption('Patterns')
+  await expect(page.locator('.pick-reason small').first()).toHaveText('Patterns')
+  await button(page, 'View ticker').click()
+  await expect(page.getByRole('dialog')).toContainText(name!)
+  await button(page, 'Close').click()
+  await expect(page).toHaveURL(/#picks\/7d$/)
+  await expect(page.getByLabel('Filter picks by signal')).toHaveValue('Patterns')
+  await page.locator('.pick-windows button').last().click()
+  await expect(page.locator('.picks-info')).toContainText('1,049,999')
+  await button(page, 'Show 10 more').click()
+  await expect(page.locator('.discovery-row')).toHaveCount(20)
+  await page.reload()
+  await expect(page.locator('.pick-windows button').last()).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Eras and Picks remain operable on a narrow screen, including the largest denominators', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 735 })
+  await visit(page, 'eras/12')
+  const noOverflow = async () => {
+    expect(
+      await page.evaluate(() => [
+        document.body.scrollWidth,
+        ...[
+          ...document.querySelectorAll(
+            '.era-limits button,.preview-cards,.nav a,.pick-windows button,.era-bar,.era-records button,.era-z,.pick-reason,.pick-feature,.relatives button',
+          ),
+        ]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.className),
+      ]),
+    ).toEqual([320])
+  }
+  await noOverflow()
+  await page.locator('.era-bar[data-length="8"]').click()
+  await expect(page.locator('.era-detail')).toContainText('27,427')
+  await expect(page.locator('.era-detail h2')).toBeInViewport()
+  await noOverflow()
+  await page.getByRole('link', { name: 'Picks', exact: true }).click()
+  for (const choice of await page.locator('.pick-windows button').all()) {
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
+    await noOverflow()
+  }
 })

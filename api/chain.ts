@@ -8,7 +8,7 @@ import { heightOf, type Chain } from '../shared/types.js'
 
 // This read-only endpoint warms the first visit. It has no request parameters
 // or wallet data. Active tabs follow block announcements independently.
-const cacheKey = 'runecal:bitcoin:v2'
+const cacheKey = 'runecal:bitcoin:v3'
 let memory: Chain = baseline
 let inFlight: Promise<Chain> | undefined
 let initialized = false

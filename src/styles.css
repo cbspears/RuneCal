@@ -497,7 +497,7 @@ main {
 .nav {
   display: flex;
   align-self: stretch;
-  gap: clamp(19px, 2.15vw, 37px);
+  gap: clamp(18px, 1.86vw, 30px);
 }
 .nav a {
   color: var(--secondary);
@@ -2314,9 +2314,9 @@ main {
     box-shadow: 0 -2px 12px #00000006;
     border-top: 1px solid var(--line);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: 1.24fr 1fr 0.87fr 0.87fr 1fr 1fr 1.2fr;
     gap: 0;
-    padding: 0 6px env(safe-area-inset-bottom);
+    padding: 0 5px env(safe-area-inset-bottom);
   }
   .nav a,
   .nav a[aria-current] {
@@ -3302,7 +3302,6 @@ main {
 }
 @media (max-width: 715px) {
   .nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
   }
   .head-inner {
@@ -4135,4 +4134,11 @@ main {
   border-radius: 11px;
   background: var(--surface-2);
   margin-top: 3px;
+}
+
+.embed-hint {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 2px 0 12px;
 }

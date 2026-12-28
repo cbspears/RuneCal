@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "start": "vite preview",
     "snapshot": "tsx scripts/snapshot.ts",
+    "snapshot:eras": "tsx scripts/eras.ts && tsx scripts/openings.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "check": "npm test && npm run build && npm run test:e2e",
