@@ -8,6 +8,7 @@ import {
   picks,
   similarEndings,
   trackRecord,
+  upcomingPreview,
   type Group,
   type PickRow,
   type TrackRecord,
@@ -29,9 +30,12 @@ function usePicks() {
 }
 
 export function PickPreview() {
-  const { tip, results } = usePicks()
-  const { open } = useApp()
-  const nearest = results.find((r) => r.list.length)
+  const { chain, open } = useApp()
+  const tip = heightOf(chain)
+  const nearest = useMemo(
+    () => upcomingPreview(tip, chain.indexed, chain.etches),
+    [tip, chain.indexed, chain.etches],
+  )
   if (!nearest) return null
   return (
     <section className="panel pick-preview" aria-labelledby="pick-preview-title">
@@ -45,7 +49,7 @@ export function PickPreview() {
         </a>
       </div>
       <div className="preview-cards">
-        {nearest.list.slice(0, 3).map((row) => (
+        {nearest.list.map((row) => (
           <div key={row.name}>
             <div>
               <button onClick={() => open(row.name)}>

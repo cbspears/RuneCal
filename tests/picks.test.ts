@@ -2,7 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../data/mainnet.json' with { type: 'json' }
 import { crypto, culture, notable } from '../shared/pick-notes.ts'
-import { horizons, picks, trackRecord, windowFor, OBSERVATION, similarEndings } from '../shared/picks.ts'
+import {
+  horizons,
+  picks,
+  trackRecord,
+  windowFor,
+  OBSERVATION,
+  similarEndings,
+  upcomingPreview,
+} from '../shared/picks.ts'
 import { words, pattern } from '../shared/map.ts'
 import { FIRST_SHORT, blockOf, canonical } from '../shared/types.ts'
 import { LAST_UNLOCK, minimum, unlockHeight, namesAt } from '../shared/runes.ts'
@@ -127,4 +135,29 @@ test('no lookahead, early or late etches, duplicate names or repeated segments c
   assert.deepEqual(report.fragments.get('BTC'), ['BTC•BTC•BTC', 'Z•BTC'])
   assert.equal(trackRecord(FIRST_SHORT + 142, data.etches).rows[0].total, 0)
   assert.equal(trackRecord(LAST_UNLOCK, []).rows[0].total, 26 ** 4)
+})
+
+test('calendar preview agrees with full rankings across length transitions, empty blocks and schedule end', () => {
+  for (const tip of [981927, 997498, 997499, 1014980, 1015000, 1032499, 1032500, 1049998, 1049999, 1050000]) {
+    const view = upcomingPreview(tip, data.indexed, data.etches)
+    const evidence = trackRecord(data.indexed, data.etches)
+    const upcoming = picks(tip, horizons[3], evidence).list
+    for (const row of upcoming) assert.ok(row.height > tip && row.height <= LAST_UNLOCK)
+    let expected = null
+    for (const h of horizons) {
+      const set = upcoming.filter((row) => row.height <= tip + h.blocks)
+      if (set.length) {
+        expected = { id: h.id, list: set.slice(0, 3) }
+        break
+      }
+    }
+    assert.deepEqual(view, expected, 'tip ' + tip)
+  }
+  const r = trackRecord(data.indexed, data.etches)
+  for (const name of ['ZZZ', 'AAA', 'ZZ', 'AA', 'Z', 'A']) {
+    const start = unlockHeight(name)
+    const exact = picks(start - 1, horizons[0], r).list.map((row) => row.name)
+    assert.ok(exact.includes(name), name)
+    assert.ok(!picks(start, horizons[0], r).list.some((row) => row.name === name))
+  }
 })

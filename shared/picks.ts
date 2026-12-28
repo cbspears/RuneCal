@@ -1,6 +1,6 @@
 import { alphabet, pairs, words, pattern } from './map.js'
 import { crypto, culture, notable } from './pick-notes.js'
-import { LAST_UNLOCK, minimum, unlockHeight } from './runes.js'
+import { LAST_UNLOCK, minimum, runeName, unlockHeight } from './runes.js'
 import { blockOf, canonical, FIRST_SHORT, type Etch } from './types.js'
 
 export const horizons = [
@@ -76,10 +76,11 @@ function classify(name: string) {
   return { name, height: unlockHeight(name), group, reason, word, suffix, base, shape: p }
 }
 type Candidate = ReturnType<typeof classify>
-let catalog: Candidate[] | undefined
-// Enumerate the structurally interesting subset once, instead of testing
-// all 475,254 possible names on every new Bitcoin block.
-function candidates() {
+let catalog: string[] | undefined
+const classified = new Map<string, Candidate>()
+// Index the small set of interesting names, then score only the names a
+// particular view needs. The calendar usually needs a single 144-block slice.
+function candidateNames() {
   if (catalog) return catalog
   const names = new Set([
     ...words,
@@ -96,8 +97,36 @@ function candidates() {
         names.add(s)
     }
   }
-  catalog = [...names].map(classify).sort((a, b) => a.height - b.height || b.name.localeCompare(a.name))
+  catalog = [...names]
   return catalog
+}
+
+// At a given length, protocol order is reverse ASCII order. Converting the
+// two boundaries avoids doing BigInt arithmetic on thousands of later names.
+function candidates(after: number, through: number) {
+  if (through <= after) return []
+  const min = minimum(through),
+    max = minimum(after)
+  if (min >= max) return []
+  const first = runeName(max - 1n),
+    last = runeName(min)
+  const result: Candidate[] = []
+  for (const name of candidateNames()) {
+    if (
+      name.length > first.length ||
+      name.length < last.length ||
+      (name.length === first.length && name > first) ||
+      (name.length === last.length && name < last)
+    )
+      continue
+    let row = classified.get(name)
+    if (!row) {
+      row = classify(name)
+      classified.set(name, row)
+    }
+    result.push(row)
+  }
+  return result
 }
 export const OBSERVATION = 144
 export type Trial = { total: number; hits: number }
@@ -136,9 +165,7 @@ export function trackRecord(indexed: number, etches: Etch[]) {
     trial.total++
     if (hit) trial.hits++
   }
-  for (const c of candidates()) {
-    if (c.height > cutoff) break
-    if (c.name.length !== 4) continue
+  for (const c of candidates(FIRST_SHORT - 1, cutoff)) {
     const hit = hits.has(c.name)
     if (c.word) report(english, hit)
     if (allAlike(c.name)) report(identical, hit)
@@ -151,6 +178,7 @@ export function trackRecord(indexed: number, etches: Etch[]) {
       families.set(c.suffix, family)
     }
   }
+  for (const family of families.values()) family.names.sort().reverse()
   const rows = [
     { label: 'All four-letter names', ...all },
     { label: 'Dictionary words', ...english },
@@ -175,9 +203,7 @@ export function windowFor(tip: number, horizon: Horizon) {
 export function picks(tip: number, horizon: Horizon, record: TrackRecord) {
   const { end, quantity } = windowFor(tip, horizon)
   const list: PickRow[] = []
-  for (const c of candidates()) {
-    if (c.height <= tip) continue
-    if (c.height > end) break
+  for (const c of candidates(tip, end)) {
     const matches = record.families.get(c.suffix)
     // Two pseudo-observations reduce the influence of tiny samples. Even
     // a perfect history is worth fewer than twelve editorial points.
@@ -189,6 +215,14 @@ export function picks(tip: number, horizon: Horizon, record: TrackRecord) {
   }
   list.sort((a, b) => b.score - a.score || a.height - b.height || b.name.localeCompare(a.name))
   return { end, quantity, list }
+}
+export function upcomingPreview(tip: number, indexed: number, etches: Etch[]) {
+  const evidence = trackRecord(indexed, etches)
+  for (const horizon of horizons) {
+    const result = picks(tip, horizon, evidence)
+    if (result.list.length) return { id: horizon.id, list: result.list.slice(0, 3) }
+  }
+  return null
 }
 export const similarEndings = endings.join(', ')
 

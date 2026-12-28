@@ -1,7 +1,7 @@
 import openings from '../data/openings.json' with { type: 'json' }
 import records from '../data/eras.json' with { type: 'json' }
 import { GENESIS, INTERVAL, LAST_UNLOCK, minimum, QUARTER, unlockHeight } from './runes.js'
-import { blockOf, canonical, FIRST_SHORT, heightOf, type Chain } from './types.js'
+import { blockOf, canonical, FIRST_SHORT, heightOf, type Chain, type Etch } from './types.js'
 
 export const SCHEDULE = LAST_UNLOCK + 1 - GENESIS
 const history = new Map(records.map((row) => [row.start, row]))
@@ -58,7 +58,17 @@ export function eraHistory(chain: Chain) {
       b = before(stop)
     return a === undefined || b === undefined || b < a ? null : b - a
   }
-  const names = new Map(chain.etches.map((e) => [canonical(e.name), e]))
+  const names = new Map<string, Etch>()
+  const groups = new Map<number, Etch[]>()
+  for (const etch of chain.etches) {
+    const height = blockOf(etch)
+    if (height > chain.indexed) continue
+    names.set(canonical(etch.name), etch)
+    const group = Math.floor((height - GENESIS) / INTERVAL)
+    const items = groups.get(group) ?? []
+    items.push(etch)
+    groups.set(group, items)
+  }
   return Array.from({ length: 12 }, (_, i) => {
     const era = eraAt(12 - i, tip)
     const { start, end, first } = era
@@ -69,8 +79,19 @@ export function eraHistory(chain: Chain) {
       const from = start + q * QUARTER
       return { from, count: count(from, from + QUARTER), complete: chain.indexed >= from + QUARTER - 1 }
     })
-    const eligible = chain.etches.filter((e) => blockOf(e) >= start && blockOf(e) <= end)
-    const fees = eligible.filter((e) => e.fee !== null).sort((a, b) => b.fee! - a.fee!)
+    const eligible = groups.get(i) ?? []
+    let feeLeader: Etch | null = null
+    let priced = 0
+    for (const etch of eligible) {
+      if (etch.fee === null) continue
+      priced++
+      if (
+        !feeLeader ||
+        etch.fee > feeLeader.fee! ||
+        (etch.fee === feeLeader.fee && etch.number < feeLeader.number)
+      )
+        feeLeader = etch
+    }
     return {
       ...era,
       quarters,
@@ -78,9 +99,8 @@ export function eraHistory(chain: Chain) {
       etches: count(start, end + 1),
       opening: chain.indexed >= start + 143 ? count(start, start + 144) : null,
       inProgress: chain.indexed >= start && chain.indexed < end,
-      feeLeader: fees[0] ?? null,
-      feeTotal: fees.reduce((sum, e) => sum + e.fee!, 0),
-      priced: fees.length,
+      feeLeader,
+      priced,
       named: eligible.length,
       time: history.get(start)?.time ?? chain.times[start - FIRST_SHORT],
     }
