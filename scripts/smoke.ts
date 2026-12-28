@@ -4,7 +4,8 @@ import { validChain } from '../shared/feed.ts'
 import { heightOf, type RuneInfo } from '../shared/types.ts'
 import { type Markets, type OrderBook } from '../shared/market.ts'
 
-const base = new URL(process.argv[2] || 'https://runecal-live.vercel.app/')
+const primary = 'https://runecal.com/'
+const base = new URL(process.argv[2] || primary)
 if (base.protocol !== 'https:' || base.username || base.password)
   throw new Error('Provide a public HTTPS URL')
 
@@ -19,6 +20,18 @@ async function query(path: string) {
 const root = await query('/')
 const html = await root.text()
 assert.match(html, /<title>RuneCal/)
+assert.ok(html.includes('<link rel="canonical" href="' + primary + '"'))
+assert.ok(html.includes('<meta property="og:image" content="' + primary + 'share.png"'))
+assert.ok((await (await query('/robots.txt')).text()).includes('Sitemap: ' + primary + 'sitemap.xml'))
+assert.ok((await (await query('/sitemap.xml')).text()).includes('<loc>' + primary + '</loc>'))
+if (base.href === primary) {
+  const www = await fetch('https://www.runecal.com/', {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(12000),
+  })
+  assert.equal(www.status, 308)
+  assert.equal(www.headers.get('location'), primary)
+}
 assert.match(root.headers.get('content-security-policy') ?? '', /script-src 'self'/)
 const script = html.match(/<script[^>]+src="([^"]+)"/)?.[1]
 assert.ok(script)

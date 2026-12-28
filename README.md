@@ -2,13 +2,13 @@
 
 A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterday, what is dropping today and what to watch tomorrow. Explore the full four-letter map, compare etching fees and inspect UniSat listings.
 
-**[Open RuneCal](https://runecal-live.vercel.app/)** · [Ticker map](https://runecal-live.vercel.app/#map) · [Etches](https://runecal-live.vercel.app/#etches) · [Market](https://runecal-live.vercel.app/#market)
+**[Open RuneCal](https://runecal.com/)** · [Ticker map](https://runecal.com/#map) · [Etches](https://runecal.com/#etches) · [Market](https://runecal.com/#market)
 
-[![A sample of RuneCal's daily timeline, block browser and top ten confirmed fees](./docs/calendar.png)](https://runecal-live.vercel.app/)
+[![A sample of RuneCal's daily timeline, block browser and top ten confirmed fees](./docs/calendar.png)](https://runecal.com/)
 
 ## Start with a name
 
-- Press **/** or **Ctrl/⌘ K** and try [XMAS](https://runecal-live.vercel.app/#calendar/rune/XMAS), [ZZZZ](https://runecal-live.vercel.app/#calendar/rune/ZZZZ) or [BTC](https://runecal-live.vercel.app/#calendar/rune/BTC). Optional spacers like `•` and `.` resolve to the same name.
+- Press **/** or **Ctrl/⌘ K** and try [XMAS](https://runecal.com/#calendar/rune/XMAS), [ZZZZ](https://runecal.com/#calendar/rune/ZZZZ) or [BTC](https://runecal.com/#calendar/rune/BTC). Optional spacers like `•` and `.` resolve to the same name.
 - Pick an hour to move to its blocks. Drag across the chart to preview an interval, or use the arrow keys. Solid bars use header times and stripes show forecasts. **Highlights** filters thousands of names down to words, patterns, watched tickers and confirmed etches.
 - Select a square on the map to narrow 456,976 names to a single prefix. Zoom for labeled squares, scroll in both directions or use the arrow keys. Switch to **Words** to see where short dictionary entries cluster.
 - Save names locally, copy a ticker link, export filtered rows as CSV or download a future unlock as a calendar event. Calendar files capture an estimate at export time and cannot update themselves.
@@ -66,7 +66,7 @@ The checks include exhaustive unlock coverage of all 475,254 names with one to f
 
 ## Hosting
 
-Deploy the project root with Vercel. Its build sets `VERCEL=1`, separates static assets for caching and serves the three read-only functions in `api/`. The shared cache refreshes on visits. Refresh the embedded snapshot before a release or after long inactive periods to reduce catch-up work. A different host should update the canonical and social URLs in `index.html`.
+Deploy the project root with Vercel. Its build sets `VERCEL=1`, separates static assets for caching and serves the three read-only functions in `api/`. The shared cache refreshes on visits. Refresh the embedded snapshot before a release or after long inactive periods to reduce catch-up work. The production site uses `https://runecal.com/` as its canonical address. The www host permanently redirects to it. The previous addresses still serve the app so visitors can transfer saved names. For another domain, update the canonical, social and structured data URLs in `index.html`, the public sitemap and robots file, calendar event IDs and deployment tests.
 
 All configuration is optional. A server-side `UNISAT_API_KEY` can raise [public query limits](https://docs.unisat.io/developer-support/plans). `ORD_URL` and `ESPLORA_URL` override the corresponding public sources for Node scripts and server functions. The browser continues to use public data providers. Keep credentials in server environment settings. Never prefix secrets with `VITE_`.
 

@@ -122,7 +122,7 @@ export function calendarEvent(name: string, time: number) {
     'VERSION:2.0',
     'PRODID:-//RuneCal//Rune unlocks//EN',
     'BEGIN:VEVENT',
-    'UID:' + name + '-' + height + '@runecal.invalid',
+    'UID:' + name + '-' + height + '@runecal.com',
     'DTSTAMP:' + date(Date.now() / 1000),
     'DTSTART:' + date(time),
     'DTEND:' + date(time + 600),

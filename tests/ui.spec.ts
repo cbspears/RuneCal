@@ -116,7 +116,8 @@ test('keyboard lookup, normalized spacers, real detail, share link, reminder, wa
   const ics = await download(page, 'Calendar')
   expect(ics).toContain('BEGIN:VCALENDAR')
   expect(ics).toContain('PRODID:-//RuneCal//Rune unlocks//EN')
-  expect(ics).toContain('URL:https://runecal-live.vercel.app/#calendar/rune/BTC')
+  expect(ics).toContain('UID:BTC-' + unlockHeight('BTC') + '@runecal.com')
+  expect(ics).toContain('URL:https://runecal.com/#calendar/rune/BTC')
   expect(ics).toContain('Bitcoin block ' + unlockHeight('BTC'))
   await button(page, 'View unlock block in calendar').click()
   await expect(page.locator('.ticker').filter({ hasText: 'BTC' })).toBeVisible()
@@ -415,9 +416,12 @@ test('order book uses spaced tickers, separates genesis from etches, and shows f
 
 test('the RuneCal brand and canonical links stay consistent on every page', async ({ page }) => {
   await visit(page)
-  const home = 'https://runecal-live.vercel.app/'
+  const home = 'https://runecal.com/'
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', home)
   await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'RuneCal')
+  await expect(page.locator('meta[name="application-name"]')).toHaveAttribute('content', 'RuneCal')
+  const website = await page.locator('script[type="application/ld+json"]').textContent()
+  expect(JSON.parse(website!)).toMatchObject({ '@type': 'WebSite', name: 'RuneCal', url: home })
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', home)
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', home + 'share.png')
   await expect(page.locator('.brand')).toHaveText('RuneCal')
@@ -519,13 +523,13 @@ test('sharing strips local paths and query strings and keeps the selected view',
   await button(page, 'Share').click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
-    'https://runecal-live.vercel.app/#market/rune/XMAS/offers',
+    'https://runecal.com/#market/rune/XMAS/offers',
   )
   await button(page, 'Details').click()
   await page.locator('.actions button').nth(1).click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
-    'https://runecal-live.vercel.app/#market/rune/XMAS',
+    'https://runecal.com/#market/rune/XMAS',
   )
 })
 
