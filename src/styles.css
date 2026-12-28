@@ -4014,6 +4014,20 @@ main {
     padding: 3px 5px;
   }
 }
+@media (max-width: 340px) {
+  .chart-line {
+    gap: 4px;
+  }
+  .legend i {
+    margin-right: 0;
+  }
+  .legend span {
+    gap: 3px;
+  }
+  .highlights-toggle svg {
+    display: none;
+  }
+}
 
 .manual-link {
   display: grid;

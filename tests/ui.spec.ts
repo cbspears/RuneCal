@@ -274,7 +274,7 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
         window.innerWidth,
         ...[
           ...document.querySelectorAll(
-            'dialog[open],.market-item,.filter-line,.metrics,.head-inner,.tag,.chart-head',
+            'dialog[open],.market-item,.filter-line,.metrics,.head-inner,.tag,.chart-head,.preview-cards > div',
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
@@ -283,6 +283,14 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
       expect(sizes).toEqual([width, width])
     }
     await check()
+    const preview = page.getByRole('region', { name: 'Upcoming picks' })
+    await expect(preview).toBeInViewport({ ratio: 1 })
+    const bottom = await preview.evaluate((el) => el.getBoundingClientRect().bottom)
+    for (const panel of ['.drops', '.top-etch']) {
+      expect(await page.locator(panel).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(
+        bottom,
+      )
+    }
     await page.locator('.ticker').first().click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await check()
@@ -625,6 +633,37 @@ test('era inspector, complete and partial bars, first-name transactions and exac
     '327191',
   ])
   expect(rows[12].split(',')[9]).toBe('')
+})
+
+test('upcoming picks reveal reasons on phones and link to details, watchlist and the full ranking', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await visit(page)
+  const preview = page.getByRole('region', { name: 'Upcoming picks' })
+  const navTop = await page.locator('nav').evaluate((el) => el.getBoundingClientRect().top)
+  expect(await preview.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(navTop)
+  const tickers = preview.locator('b')
+  await expect(tickers).toHaveCount(3)
+  const names = await tickers.allTextContents()
+  for (const name of names) expect(unlockHeight(name)).toBeGreaterThan(height)
+  const reasons = preview.locator('p:visible')
+  await expect(reasons).toHaveCount(0)
+  await button(page, 'Why these picks?').click()
+  await expect(reasons).toHaveCount(3)
+  await button(page, 'Hide reasons').click()
+  await expect(reasons).toHaveCount(0)
+  const first = names[0]
+  await preview.getByRole('button', { name: 'Watch ' + first, exact: true }).click()
+  await preview.getByRole('button', { name: new RegExp('^' + first) }).click()
+  await expect(page.getByRole('dialog')).toContainText('Watching')
+  await button(page, 'Close').click()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(reasons).toHaveCount(3)
+  await expect(preview.locator('.preview-reasons')).toBeHidden()
+  await preview.getByRole('link', { name: 'All picks' }).click()
+  await expect(page.locator('.pick-feature')).toHaveAttribute('data-name', first)
+  await expect(page.locator('.pick-feature .save')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('Picks switch windows, save, sort, filter, inspect evidence and recover context on close', async ({

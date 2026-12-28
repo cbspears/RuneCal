@@ -4,7 +4,7 @@ A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterd
 
 **[Open RuneCal](https://runecal.com/)** · [Upcoming picks](https://runecal.com/#picks) · [Unlock eras](https://runecal.com/#eras) · [Ticker map](https://runecal.com/#map) · [Etches](https://runecal.com/#etches) · [Market](https://runecal.com/#market)
 
-[![A sample of RuneCal's daily timeline, block browser and top ten confirmed fees](./docs/calendar.png)](https://runecal.com/)
+[![RuneCal's upcoming picks above the daily timeline, block browser and top etches](./docs/calendar.png)](https://runecal.com/)
 
 ## Start with a name
 
@@ -18,6 +18,8 @@ A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterd
 - Open **Listings** on an etched Rune to see up to eight low-priced fixed offers on UniSat. Check the Rune ID, quantities, fees and current orders on UniSat before trading.
 
 ## Discover upcoming names
+
+Below the calendar header, **Upcoming picks** shows up to three names from the nearest window with picks. Tap a name for its unlock details or use the star to watch it. On phones, tap **Why these picks?** to see the reasons.
 
 [Picks](https://runecal.com/#picks) covers the [next 24 hours](https://runecal.com/#picks/24h), [seven days](https://runecal.com/#picks/7d), [30 days](https://runecal.com/#picks/30d) and [the run-up to the halving](https://runecal.com/#picks/halving). Windows start after the latest observed block and use 144, 1,008 or 4,320 blocks, capped at the final unlock. The shortlist drops names as they unlock. Switch between editorial rank and unlock order, or filter by the main reason for inclusion.
 

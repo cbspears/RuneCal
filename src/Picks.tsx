@@ -1,5 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Box, ChartNoAxesColumn, ChevronRight, Clock3, Sparkles, Telescope } from 'lucide-react'
+import {
+  ArrowRight,
+  Box,
+  ChartNoAxesColumn,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Sparkles,
+  Telescope,
+} from 'lucide-react'
 import { BLOCK_SECONDS, estimatedTime, LAST_UNLOCK } from '../shared/runes'
 import { heightOf } from '../shared/types'
 import {
@@ -31,6 +40,7 @@ function usePicks() {
 
 export function PickPreview() {
   const { chain, open } = useApp()
+  const [reasons, setReasons] = useState(false)
   const tip = heightOf(chain)
   const nearest = useMemo(
     () => upcomingPreview(tip, chain.indexed, chain.etches),
@@ -48,23 +58,31 @@ export function PickPreview() {
           All picks <ArrowRight size={15} />
         </a>
       </div>
-      <div className="preview-cards">
+      <div className="preview-cards" id="upcoming-picks">
         {nearest.list.map((row) => (
           <div key={row.name}>
-            <div>
-              <button onClick={() => open(row.name)}>
-                <Glyph name={row.name} size={32} />
-                <b>{row.name}</b>
-              </button>
-              <SaveStar name={row.name} />
-            </div>
+            <button onClick={() => open(row.name)}>
+              <Glyph name={row.name} size={32} />
+              <b>{row.name}</b>
+              <small>
+                <Clock3 size={13} />~{duration((row.height - tip) * BLOCK_SECONDS)}
+                <span>#{fmt(row.height)}</span>
+              </small>
+            </button>
+            <SaveStar name={row.name} />
             <p>{row.reason}</p>
-            <small>
-              <Clock3 size={13} />~{duration((row.height - tip) * BLOCK_SECONDS)} · #{fmt(row.height)}
-            </small>
           </div>
         ))}
       </div>
+      <button
+        className="preview-reasons"
+        aria-controls="upcoming-picks"
+        aria-expanded={reasons}
+        onClick={() => setReasons(!reasons)}
+      >
+        {reasons ? 'Hide reasons' : 'Why these picks?'}
+        <ChevronDown size={15} />
+      </button>
     </section>
   )
 }

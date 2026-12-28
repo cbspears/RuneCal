@@ -715,10 +715,8 @@ export function Calendar() {
   const { show } = useApp()
   return (
     <div className="dashboard">
-      <div className="calendar-stack">
-        <DropPanel />
-        <PickPreview />
-      </div>
+      <PickPreview />
+      <DropPanel />
       <aside className="side">
         <TopEtches />
         <EraSummary />
