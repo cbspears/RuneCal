@@ -22,7 +22,7 @@ import { Etches, Market, Watchlist } from './Explore'
 import { Overlays } from './Overlays'
 import { pages, Provider, useApp } from './model'
 import { Mark, Out } from './ui'
-import { blockUrl, duration, fmt, readLocal, stamp, storeLocal } from './utils'
+import { blockUrl, duration, fmt, stamp, storeLocal } from './utils'
 import { heightOf } from '../shared/types'
 import { namesAt } from '../shared/runes'
 import { nowSeconds } from '../shared/feed'
@@ -30,7 +30,7 @@ import './styles.css'
 
 function Header() {
   const { page, saved, show } = useApp()
-  const [dark, setDark] = useState(() => readLocal<string>('theme', 'light') === 'dark')
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme !== 'light')
   const icons = {
     Calendar: CalendarDays,
     Map: Grid2X2,
@@ -40,8 +40,7 @@ function Header() {
   }
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#171719' : '#fbfaf7')
-    storeLocal('theme', dark ? 'dark' : 'light')
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#111213' : '#fafaf8')
   }, [dark])
   return (
     <header className="top">
@@ -74,7 +73,10 @@ function Header() {
           </button>
           <button
             className="icon-button"
-            onClick={() => setDark(!dark)}
+            onClick={() => {
+              storeLocal('theme-choice', dark ? 'light' : 'dark')
+              setDark(!dark)
+            }}
             aria-label={dark ? 'Light mode' : 'Dark mode'}
             title={dark ? 'Light mode' : 'Dark mode'}
           >

@@ -16,7 +16,9 @@ import {
   Star,
   Store,
   Upload,
+  X,
 } from 'lucide-react'
+import { site, cardPath } from '../shared/links'
 import { canonical, FIRST_SHORT, heightOf, type RuneInfo } from '../shared/types'
 import { estimatedTime, formatUnits, namesAt, unlockHeight, validTicker } from '../shared/runes'
 import { fetchRune, withFee } from '../shared/sources'
@@ -172,14 +174,20 @@ async function lookup(name: string): Promise<RuneInfo | null> {
 }
 
 function RuneSheet({ name }: { name: string }) {
-  const { chain, etches, zone, asOf, jump, online, remember, page } = useApp()
+  const { chain, etches, zone, asOf, jump, online, remember, page, open, offers } = useApp()
   const tip = heightOf(chain)
   const height = unlockHeight(name)
   const future = height > tip
   const time = estimatedTime(chain, height, asOf)
   const [copied, setCopied] = useState(false)
   const [manualLink, setManualLink] = useState('')
-  const [offers, viewOffers] = useState(() => location.hash.endsWith('/offers'))
+  const [preview, setPreview] = useState(false)
+  const viewOffers = (value: boolean) => {
+    setCopied(false)
+    setManualLink('')
+    setPreview(false)
+    open(name, value ? 'offers' : undefined)
+  }
   const [info, setInfo] = useState<RuneInfo | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -344,6 +352,7 @@ function RuneSheet({ name }: { name: string }) {
           className="button secondary"
           onClick={async () => {
             const link = tickerUrl(name, page, !!e && offers)
+            setPreview(true)
             const ok = await copy(link).catch(() => false)
             setManualLink(ok ? '' : link)
             setCopied(ok)
@@ -374,6 +383,7 @@ function RuneSheet({ name }: { name: string }) {
           <input readOnly value={manualLink} onFocus={(event) => event.currentTarget.select()} autoFocus />
         </label>
       )}
+      {preview && <CardPreview name={name} dismiss={() => setPreview(false)} />}
       {!offers && height >= FIRST_SHORT && (
         <button className="jump" onClick={() => jump(height)}>
           View unlock block in calendar
@@ -389,6 +399,45 @@ function RuneSheet({ name }: { name: string }) {
   )
 }
 
+function CardPreview({ name, dismiss }: { name: string; dismiss: () => void }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const src = (__HOSTED__ && location.protocol === 'https:' ? '' : site) + cardPath(name)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    wrap.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  return (
+    <div className="card-preview" ref={wrap}>
+      <div className="row">
+        <b>Social card</b>
+        <a
+          href={src}
+          className="row gap6"
+          download={'runecal-' + name + '.png'}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          <Download size={14} /> Save PNG
+        </a>
+        <button className="icon-button" onClick={dismiss} aria-label="Hide social card">
+          <X size={15} />
+        </button>
+      </div>
+      {failed ? (
+        <p className="detail-note">Preview unavailable. The ticker link still works.</p>
+      ) : (
+        <img
+          src={src}
+          width="1200"
+          height="630"
+          alt={name + ' social card'}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  )
+}
+
 function TransferSheet() {
   const { saved, importSaved } = useApp()
   const field = useRef<HTMLInputElement>(null)
@@ -397,7 +446,7 @@ function TransferSheet() {
   const [reading, setReading] = useState(false)
   const existing = new Set(saved)
   const additions = preview.filter((name) => !existing.has(name))
-  const home = new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href)
+  const home = new URL(site)
   async function selectFile(file: File) {
     setPreview([])
     setError('')

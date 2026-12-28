@@ -8,7 +8,7 @@ const explorers = env.ESPLORA_URL
   ? [env.ESPLORA_URL]
   : ['https://mempool.space/api', 'https://blockstream.info/api']
 
-type RequestOptions = { allow404?: boolean; exact?: boolean; text?: boolean }
+type RequestOptions = { allow404?: boolean; exact?: boolean; text?: boolean; signal?: AbortSignal }
 
 // Protect large unsigned integers before parsing. Match entire JSON strings
 // first so a long number in a string (including escaped text) stays untouched.
@@ -27,7 +27,7 @@ async function json<T>(hosts: string[], path: string, options: RequestOptions = 
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         cache: 'no-store',
-        signal: AbortSignal.timeout(8500),
+        signal: options.signal ?? AbortSignal.timeout(8500),
       })
       if (res.status === 404 && options.allow404) return null as T
       if (!res.ok) throw new Error('HTTP ' + res.status)
@@ -105,11 +105,11 @@ export async function withFee(etch: Etch): Promise<Etch> {
   return { ...etch, fee: tx.fee, vsize: Math.ceil(tx.weight / 4) }
 }
 
-export async function fetchRune(name: string): Promise<RuneInfo | null> {
+export async function fetchRune(name: string, signal?: AbortSignal): Promise<RuneInfo | null> {
   const rune = await json<{ id: string; entry: Entry; mintable: boolean } | null>(
     ordServers,
     '/rune/' + name,
-    { allow404: true, exact: true },
+    { allow404: true, exact: true, signal },
   )
   if (!rune) return null
   const r = rune.entry

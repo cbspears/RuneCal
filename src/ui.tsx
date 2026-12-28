@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Star
 import { useApp } from './model'
 import { copy, fmt } from './utils'
 import { canonical } from '../shared/types'
+import { glyphFor } from '../shared/glyph'
 
 export function Mark() {
   return (
@@ -13,34 +14,14 @@ export function Mark() {
   )
 }
 
-const palettes = [
-  ['#ffe0c4', '#b2490b', '#ff812d'],
-  ['#e5ddff', '#5841aa', '#9684e9'],
-  ['#d5f4e8', '#097f62', '#38b998'],
-  ['#dceaff', '#2967b4', '#6998eb'],
-  ['#ffe0e6', '#ab405d', '#f4798e'],
-  ['#fcf0bf', '#996718', '#ebb228'],
-  ['#def0f6', '#246d8a', '#52b1c6'],
-  ['#f2dfef', '#8d488f', '#c17abc'],
-]
-
-// Compact, deterministic visual IDs. They do not claim to be token logos.
 export function Glyph({ name, size = 32 }: { name: string; size?: number }) {
-  let seed = 11711
-  for (const letter of canonical(name)) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619) >>> 0
-  const colors = palettes[(seed >>> 4) % palettes.length]
+  const { cells, colors } = glyphFor(name)
   let primary = '',
     secondary = ''
-  for (let y = 0; y < 7; y++) {
-    for (let x = 0; x < 4; x++) {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-      const val = seed >>> 28
-      if (val < 6 && !(x === 3 && y === 3)) continue
-      let d = 'M' + x + ' ' + y + 'h1v1h-1Z'
-      if (x < 3) d += 'M' + (6 - x) + ' ' + y + 'h1v1h-1Z'
-      if (val > 11) secondary += d
-      else primary += d
-    }
+  for (const { x, y, tone } of cells) {
+    const d = 'M' + x + ' ' + y + 'h1v1h-1Z'
+    if (tone === 2) secondary += d
+    else primary += d
   }
   return (
     <span

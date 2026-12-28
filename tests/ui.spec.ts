@@ -117,7 +117,7 @@ test('keyboard lookup, normalized spacers, real detail, share link, reminder, wa
   expect(ics).toContain('BEGIN:VCALENDAR')
   expect(ics).toContain('PRODID:-//RuneCal//Rune unlocks//EN')
   expect(ics).toContain('UID:BTC-' + unlockHeight('BTC') + '@runecal.com')
-  expect(ics).toContain('URL:https://runecal.com/#calendar/rune/BTC')
+  expect(ics).toContain('URL:https://runecal.com/rune/BTC')
   expect(ics).toContain('Bitcoin block ' + unlockHeight('BTC'))
   await button(page, 'View unlock block in calendar').click()
   await expect(page.locator('.ticker').filter({ hasText: 'BTC' })).toBeVisible()
@@ -266,7 +266,7 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
   test('responsive navigation, detail and no horizontal overflow at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 830 })
     await visit(page)
-    if (width % 2 === 0) await button(page, 'Dark mode').click()
+    if (width % 2 === 0) await button(page, 'Light mode').click()
     const check = async () => {
       await page.evaluate(() => document.fonts.ready)
       const sizes = await page.evaluate(() => [
@@ -300,7 +300,7 @@ for (const theme of ['light', 'dark']) {
   test('automated accessibility audit in ' + theme + ' mode', async ({ page }) => {
     test.setTimeout(90_000)
     await visit(page)
-    if (theme === 'dark') await button(page, 'Dark mode').click()
+    if (theme === 'light') await button(page, 'Light mode').click()
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
     const audit = async () => {
       await page.evaluate(() => document.fonts.ready)
@@ -523,14 +523,11 @@ test('sharing strips local paths and query strings and keeps the selected view',
   await button(page, 'Share').click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
-    'https://runecal.com/#market/rune/XMAS/offers',
+    'https://runecal.com/rune/XMAS#market/offers',
   )
   await button(page, 'Details').click()
   await page.locator('.actions button').nth(1).click()
-  await expect(page.locator('body')).toHaveAttribute(
-    'data-clipboard',
-    'https://runecal.com/#market/rune/XMAS',
-  )
+  await expect(page.locator('body')).toHaveAttribute('data-clipboard', 'https://runecal.com/rune/XMAS#market')
 })
 
 test('drag and keyboard scrubbing both select the correct interval on a narrow screen', async ({ page }) => {
@@ -571,4 +568,15 @@ test('a zoomed map has readable, reachable cells on a small phone', async ({ pag
   await button(page, 'Overview of full map').click()
   await expect(page.locator('.matrix .cell')).toHaveCount(676)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320)
+})
+
+test('first visit defaults to dark and a light selection persists before app startup', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('runecal:theme', '"light"'))
+  await visit(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await button(page, 'Light mode').click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.reload()
+  await expect(button(page, 'Dark mode')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })

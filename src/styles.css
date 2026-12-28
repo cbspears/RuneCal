@@ -4111,3 +4111,28 @@ main {
     font-size: 15px;
   }
 }
+
+.card-preview {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  font-size: 13px;
+}
+.card-preview .row {
+  gap: 8px;
+}
+.card-preview a {
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-weight: 600;
+  min-height: 38px;
+}
+.card-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-2);
+  margin-top: 3px;
+}

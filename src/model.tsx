@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FeeWindow, Zone } from '../shared/runes'
 import { validTicker } from '../shared/runes'
+import { pathTicker, runePath } from '../shared/links'
 import { followChain, nowSeconds, validChain } from '../shared/feed'
 import { blockOf, canonical, FIRST_SHORT, type Chain, type Etch } from '../shared/types'
 import snapshot from '../data/mainnet.json'
@@ -22,6 +23,7 @@ export interface Model extends LiveState {
   sheet: Sheet
   show: (type: Sheet) => void
   ticker: string
+  offers: boolean
   close: () => void
   saved: string[]
   importSaved: (names: string[]) => void
@@ -37,11 +39,22 @@ export interface Model extends LiveState {
 const Context = createContext<Model>(null!)
 export const useApp = () => useContext(Context)
 
+// Portable files keep their hash routes. Hosted links expose the ticker
+// in the HTTP path so social crawlers and people receive the same page.
+const usePaths = __HOSTED__ && /^https?:$/.test(location.protocol)
+const pagePath = (page: Page) => (usePaths ? '/' : '') + '#' + page.toLowerCase()
+function tickerPath(name: string, page: Page, offers: boolean) {
+  if (usePaths) return runePath(name, page, offers)
+  return pagePath(page) + '/rune/' + canonical(name) + (offers ? '/offers' : '')
+}
+
 function route() {
-  const [key, path, name = ''] = location.hash.slice(1).split('/')
+  const [key, part, name = '', tab] = location.hash.slice(1).split('/')
   const page = pages.find((x) => x.toLowerCase() === key) || 'Calendar'
-  const ticker = path === 'rune' && validTicker(name) ? canonical(name) : ''
-  return { page, ticker }
+  const legacy = part === 'rune' && validTicker(name)
+  const ticker = legacy ? canonical(name) : usePaths ? pathTicker(location.pathname) : ''
+  const offers = legacy ? tab === 'offers' : part === 'offers'
+  return { page, ticker, offers }
 }
 
 function initialChain(): Chain {
@@ -117,7 +130,7 @@ function localWatchlist() {
 
 export function Provider({ children }: { children: ReactNode }) {
   const live = useLive()
-  const [{ page, ticker }, setRoute] = useState(route)
+  const [{ page, ticker, offers }, setRoute] = useState(route)
   const [period, setPeriod] = useState<FeeWindow>('24h')
   const [now, setNow] = useState(nowSeconds)
   const [sheet, show] = useState<Sheet>(null)
@@ -166,13 +179,13 @@ export function Provider({ children }: { children: ReactNode }) {
     if (ticker) {
       if (window.history.state?.fromDrop) window.history.back()
       else {
-        window.history.replaceState(null, '', '#' + page.toLowerCase())
+        window.history.replaceState(null, '', pagePath(page))
         setRoute(route())
       }
     }
   }
   function open(name: string, view?: 'offers') {
-    const hash = '#' + page.toLowerCase() + '/rune/' + canonical(name) + (view === 'offers' ? '/offers' : '')
+    const hash = tickerPath(name, page, view === 'offers')
     if (ticker) window.history.replaceState(window.history.state, '', hash)
     else window.history.pushState({ fromDrop: true }, '', hash)
     show(null)
@@ -180,7 +193,7 @@ export function Provider({ children }: { children: ReactNode }) {
   }
   function jump(height: number) {
     show(null)
-    window.history.pushState(null, '', '#calendar')
+    window.history.pushState(null, '', pagePath('Calendar'))
     setRoute(route())
     setFocus({ height })
   }
@@ -195,17 +208,22 @@ export function Provider({ children }: { children: ReactNode }) {
         setSaved(localWatchlist())
     }
     window.addEventListener('hashchange', onHash)
+    window.addEventListener('popstate', onHash)
     window.addEventListener('storage', onStorage)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('popstate', onHash)
       window.removeEventListener('storage', onStorage)
     }
   }, [])
   useEffect(() => {
+    if (usePaths && ticker && location.hash.includes('/rune/')) {
+      window.history.replaceState(window.history.state, '', tickerPath(ticker, page, offers))
+    }
     document.title =
       (ticker ? ticker + ' · ' : '') + 'RuneCal · ' + (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
-  }, [page, ticker])
+  }, [page, ticker, offers])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])
@@ -239,6 +257,7 @@ export function Provider({ children }: { children: ReactNode }) {
         setZone,
         open,
         ticker,
+        offers,
         sheet,
         show,
         close,

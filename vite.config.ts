@@ -4,7 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const hosted = process.env.VERCEL === '1'
 export default defineConfig({
-  base: './',
+  base: hosted ? '/' : './',
   define: { __HOSTED__: JSON.stringify(hosted) },
   plugins: [react(), ...(hosted ? [] : [viteSingleFile()])],
   build: {

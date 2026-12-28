@@ -1,3 +1,4 @@
+import { runePath, site } from '../shared/links'
 import { canonical, type Chain, type Etch } from '../shared/types'
 import { type Zone, type Drop, unlockHeight } from '../shared/runes'
 
@@ -105,9 +106,7 @@ export function exportDay(day: string, blocks: Drop[], etches: Map<string, Etch>
 
 // Never copy a local file path, private preview host, or query string.
 export function tickerUrl(name: string, page = 'Calendar', offers = false) {
-  const origin = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href
-  return new URL('#' + page.toLowerCase() + '/rune/' + canonical(name) + (offers ? '/offers' : ''), origin)
-    .href
+  return site + runePath(name, page, offers)
 }
 
 export function calendarEvent(name: string, time: number) {
