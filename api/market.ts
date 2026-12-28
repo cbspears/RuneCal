@@ -7,7 +7,7 @@ const warm = new Map<string, MarketData>()
 const pending = new Map<string, Promise<MarketData>>()
 const staleLimit = 15 * 60
 function cacheKey(name: string) {
-  return 'runedrop:market:v1:' + (name || 'activity')
+  return 'runecal:market:v1:' + (name || 'activity')
 }
 
 async function cached(name: string) {

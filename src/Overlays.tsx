@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ArrowRightLeft,
   Box,
   CalendarPlus,
   Check,
   CircleHelp,
   Clock3,
   CornerDownLeft,
+  Download,
   Link2,
   Radio,
   RefreshCw,
   Search,
   Star,
   Store,
+  Upload,
 } from 'lucide-react'
 import { canonical, FIRST_SHORT, heightOf, type RuneInfo } from '../shared/types'
 import { estimatedTime, formatUnits, namesAt, unlockHeight, validTicker } from '../shared/runes'
@@ -20,7 +23,18 @@ import { fetchRune, withFee } from '../shared/sources'
 import { useApp } from './model'
 import { Offers } from './Trading'
 import { CopyButton, Dialog, Glyph, Out, SaveStar } from './ui'
-import { blockUrl, calendarEvent, copy, fmt, marketUrl, ordUrl, stamp, tickerUrl, txUrl } from './utils'
+import {
+  blockUrl,
+  calendarEvent,
+  copy,
+  fmt,
+  marketUrl,
+  ordUrl,
+  saveFile,
+  stamp,
+  tickerUrl,
+  txUrl,
+} from './utils'
 
 function SearchSheet() {
   const { open, etches, saved, chain, zone, asOf } = useApp()
@@ -375,12 +389,108 @@ function RuneSheet({ name }: { name: string }) {
   )
 }
 
+function TransferSheet() {
+  const { saved, importSaved } = useApp()
+  const field = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<string[]>([])
+  const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
+  const existing = new Set(saved)
+  const additions = preview.filter((name) => !existing.has(name))
+  const home = new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href)
+  async function selectFile(file: File) {
+    setPreview([])
+    setError('')
+    if (file.size > 256 * 1024) {
+      setError('Choose a text file up to 256 KB.')
+      return
+    }
+    setReading(true)
+    try {
+      const lines = (await file.text())
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+      if (!lines.length || !lines.every((s) => s.length <= 51 && validTicker(s))) {
+        setError('Use a plain text file with one Rune ticker per line.')
+        return
+      }
+      const names = [...new Set(lines.map(canonical))]
+      if (names.length > 5000) setError('Import up to 5,000 tickers at a time.')
+      else setPreview(names)
+    } catch {
+      setError('Could not read the file. Choose a text file and try again.')
+    } finally {
+      setReading(false)
+    }
+  }
+  return (
+    <Dialog title="Transfer watchlist">
+      <h2>
+        <ArrowRightLeft className="accent" /> Transfer watchlist
+      </h2>
+      <div className="prose">
+        <p>
+          Save a text file here, then open Watchlist → Transfer on the other site or device. RuneCal reads the
+          file locally and keeps your existing tickers.
+        </p>
+        {location.origin !== home.origin && (
+          <Out href={new URL('#watchlist', home).href}>Open {home.hostname}</Out>
+        )}
+        {saved.length > 0 && (
+          <button
+            className="button secondary"
+            onClick={() =>
+              saveFile('runecal-watchlist.txt', saved.join('\n') + '\n', 'text/plain;charset=utf-8')
+            }
+          >
+            <Download size={16} /> Export {fmt(saved.length)} {saved.length === 1 ? 'ticker' : 'tickers'}
+          </button>
+        )}
+        <input
+          type="file"
+          ref={field}
+          accept=".txt,text/plain"
+          hidden
+          aria-label="Watchlist file"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void selectFile(file)
+          }}
+        />
+        <button className="button secondary" onClick={() => field.current?.click()} disabled={reading}>
+          <Upload size={16} /> {reading ? 'Reading…' : 'Choose a text file'}
+        </button>
+        {error && (
+          <p role="alert" className="bad">
+            {error}
+          </p>
+        )}
+        {preview.length > 0 && (
+          <p className="transfer-preview" aria-live="polite">
+            {additions.length
+              ? additions.slice(0, 8).join(', ') +
+                (additions.length > 8 ? ' and ' + fmt(additions.length - 8) + ' more' : '')
+              : 'All these tickers are already on your watchlist.'}
+          </p>
+        )}
+        {additions.length > 0 && (
+          <button className="button primary" onClick={() => importSaved(additions)}>
+            Add {fmt(additions.length)} {additions.length === 1 ? 'ticker' : 'tickers'}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
 function AboutSheet() {
   return (
-    <Dialog title="About RuneDrop">
+    <Dialog title="About RuneCal">
       <h2>
         <CircleHelp className="accent" />
-        How RuneDrop works
+        How RuneCal works
       </h2>
       <div className="prose">
         <h3>What is a drop?</h3>
@@ -412,9 +522,9 @@ function AboutSheet() {
         </p>
         <h3>Where are my saved tickers?</h3>
         <p>
-          Watchlists stay in this browser. Clearing site data clears your saved names. Public Bitcoin services
-          receive requests for live blocks and ticker details. This site has no account system or wallet
-          connection.
+          Watchlists stay in this browser for each site address. Use Watchlist → Transfer before switching
+          sites or clearing your data. Public Bitcoin services receive requests for live blocks and ticker
+          details. This site has no account system or wallet connection.
         </p>
         <Out href="https://docs.ordinals.com/runes.html">Read the Ordinal Theory Handbook</Out>
       </div>
@@ -456,7 +566,7 @@ function NetworkSheet() {
         {error && <p className="bad">{error}. Last verified data is still available.</p>}
         <p>
           New blocks arrive through the mempool.space stream. A 30-second check covers interruptions. When the
-          index is behind, RuneDrop rechecks every five seconds.
+          index is behind, RuneCal rechecks every five seconds.
         </p>
         <h3>Public data sources</h3>
         <Out href="https://mempool.space/">mempool.space · blocks and fees</Out>
@@ -510,7 +620,7 @@ function ListingSheet() {
         </p>
         <h3>3. Manage the listing</h3>
         <p>
-          Go to My Orders in UniSat to check, update, or cancel the listing. RuneDrop never handles funds or
+          Go to My Orders in UniSat to check, update, or cancel the listing. RuneCal never handles funds or
           asks for a seed phrase.
         </p>
         <Out href="https://docs.unisat.io/misc/knowledge-base/runes/how-to-trade-runes">
@@ -531,5 +641,6 @@ export function Overlays() {
   if (sheet === 'about') return <AboutSheet />
   if (sheet === 'network') return <NetworkSheet />
   if (sheet === 'market-guide') return <ListingSheet />
+  if (sheet === 'transfer') return <TransferSheet />
   return null
 }

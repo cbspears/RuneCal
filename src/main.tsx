@@ -48,7 +48,7 @@ function Header() {
       <div className="wrap head-inner">
         <a href="#calendar" className="brand">
           <Mark />
-          RuneDrop
+          RuneCal
         </a>
         <nav id="navigation" className="nav" aria-label="Main">
           {pages.map((p) => (
@@ -66,8 +66,8 @@ function Header() {
           </button>
           <button
             className="icon-button help-button"
-            aria-label="How RuneDrop works"
-            title="How RuneDrop works"
+            aria-label="How RuneCal works"
+            title="How RuneCal works"
             onClick={() => show('about')}
           >
             <CircleHelp size={19} />
@@ -197,7 +197,7 @@ function App() {
         <div>
           <span className="mini-brand">
             <Mark />
-            RuneDrop
+            RuneCal
           </span>
           <button onClick={() => show('network')}>
             <span className={'beacon' + (stale ? ' waiting' : '')} />

@@ -115,7 +115,8 @@ test('keyboard lookup, normalized spacers, real detail, share link, reminder, wa
   await button(page, 'Watch BTC').click()
   const ics = await download(page, 'Calendar')
   expect(ics).toContain('BEGIN:VCALENDAR')
-  expect(ics).toContain('URL:https://runedrop-calendar.vercel.app/#calendar/rune/BTC')
+  expect(ics).toContain('PRODID:-//RuneCal//Rune unlocks//EN')
+  expect(ics).toContain('URL:https://runecal-live.vercel.app/#calendar/rune/BTC')
   expect(ics).toContain('Bitcoin block ' + unlockHeight('BTC'))
   await button(page, 'View unlock block in calendar').click()
   await expect(page.locator('.ticker').filter({ hasText: 'BTC' })).toBeVisible()
@@ -412,10 +413,88 @@ test('order book uses spaced tickers, separates genesis from etches, and shows f
   await expect(dialog.locator('a[href*="/tx/"]')).toHaveCount(0)
 })
 
+test('the RuneCal brand and canonical links stay consistent on every page', async ({ page }) => {
+  await visit(page)
+  const home = 'https://runecal-live.vercel.app/'
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', home)
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'RuneCal')
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', home)
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', home + 'share.png')
+  await expect(page.locator('.brand')).toHaveText('RuneCal')
+  await expect(page.locator('.mini-brand')).toHaveText('RuneCal')
+  await button(page, 'How RuneCal works').click()
+  await expect(page.getByRole('dialog', { name: 'About RuneCal' })).toBeVisible()
+  await button(page, 'Close').click()
+  for (const name of ['Map', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
+    await page.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveTitle('RuneCal · ' + (name === 'Calendar' ? 'Bitcoin Rune Calendar' : name))
+    await expect(page.locator('body')).not.toContainText(/runedrop/i)
+  }
+})
+
+test('saved names and preferences survive the rename, including removal of the last entry', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('runedrop:watchlist', '["B.T.C","BTC",45,"!"]')
+    localStorage.setItem('runedrop:theme', '"dark"')
+    localStorage.setItem('runedrop:zone', '"Local"')
+  })
+  await visit(page, 'watchlist')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.watch-row')).toHaveCount(1)
+  await button(page, 'Remove BTC from watchlist').click()
+  await page.reload()
+  await expect(page.getByText('Watch your first ticker')).toBeVisible()
+  await page.getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.getByLabel('Time zone')).toHaveValue('Local')
+})
+
+test('watchlist transfer previews a local text file and merges only validated new names', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await visit(page, 'watchlist')
+  await button(page, 'Watch BTC').click()
+  await button(page, 'Transfer').click()
+  const dialog = page.getByRole('dialog', { name: 'Transfer watchlist' })
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('XMAS') || r.method() === 'POST') requests.push(r.url())
+  })
+  const file = page.waitForEvent('download')
+  await button(page, 'Export 1 ticker').click()
+  const download = await file
+  expect(download.suggestedFilename()).toBe('runecal-watchlist.txt')
+  expect(await readFile(await download.path(), 'utf-8')).toBe('BTC\n')
+  const choose = async (text: string) => {
+    const chooser = page.waitForEvent('filechooser')
+    await button(page, 'Choose a text file').click()
+    await (
+      await chooser
+    ).setFiles({ name: 'transfer.txt', mimeType: 'text/plain', buffer: Buffer.from(text) })
+  }
+  await choose('GOLD\n<script>\n')
+  await expect(dialog.getByRole('alert')).toContainText('one Rune ticker per line')
+  await expect(button(page, 'Add 1 ticker')).toHaveCount(0)
+  await choose('BTC\n')
+  await expect(dialog).toContainText('already on your watchlist')
+  await choose('b.t.c\r\nX•M•AS\r\nXMAS\n')
+  await expect(dialog.locator('.transfer-preview')).toHaveText('XMAS')
+  await expect(page.locator('.watch-row')).toHaveCount(1)
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await button(page, 'Add 1 ticker').click()
+  await expect(dialog).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('runecal:watchlist'))).toBe('["BTC","XMAS"]')
+  await page.reload()
+  await expect(page.locator('.watch-row')).toHaveCount(2)
+  expect(requests).toEqual([])
+})
+
 test('a blocked storage API and a corrupted saved snapshot are safe', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('runedrop:mainnet-v2', JSON.stringify({ times: [1], etches: [null] }))
-    localStorage.setItem('runedrop:watchlist', '{')
+    localStorage.setItem('runecal:mainnet-v2', JSON.stringify({ times: [1], etches: [null] }))
+    localStorage.setItem('runecal:watchlist', '{')
     Storage.prototype.setItem = () => {
       throw new Error('Storage blocked')
     }
@@ -440,13 +519,13 @@ test('sharing strips local paths and query strings and keeps the selected view',
   await button(page, 'Share').click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
-    'https://runedrop-calendar.vercel.app/#market/rune/XMAS/offers',
+    'https://runecal-live.vercel.app/#market/rune/XMAS/offers',
   )
   await button(page, 'Details').click()
   await page.locator('.actions button').nth(1).click()
   await expect(page.locator('body')).toHaveAttribute(
     'data-clipboard',
-    'https://runedrop-calendar.vercel.app/#market/rune/XMAS',
+    'https://runecal-live.vercel.app/#market/rune/XMAS',
   )
 })
 

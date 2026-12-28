@@ -1,4 +1,4 @@
-RuneDrop third-party notices
+RuneCal third-party notices
 
 
 react

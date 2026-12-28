@@ -1614,6 +1614,11 @@ main {
 .watch-panel {
   padding: 2px var(--h-padding);
 }
+.transfer-preview {
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .watch-row {
   display: grid;
   align-items: center;

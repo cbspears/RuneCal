@@ -28,7 +28,9 @@ export const ordUrl = (name: string) => 'https://ordinals.com/rune/' + canonical
 export const marketUrl = (name: string) => 'https://unisat.io/runes/market?tick=' + encodeURIComponent(name)
 export function readLocal<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem('runedrop:' + key)
+    // Keep preferences on the original hostname and in existing portable copies.
+    // An empty RuneCal list must take precedence over an older list.
+    const raw = localStorage.getItem('runecal:' + key) ?? localStorage.getItem('runedrop:' + key)
     if (raw) return JSON.parse(raw)
   } catch {
     /* Private storage can be unavailable. */
@@ -38,7 +40,7 @@ export function readLocal<T>(key: string, fallback: T): T {
 
 export function storeLocal(key: string, value: unknown) {
   try {
-    localStorage.setItem('runedrop:' + key, JSON.stringify(value))
+    localStorage.setItem('runecal:' + key, JSON.stringify(value))
     return true
   } catch {
     return false
@@ -98,7 +100,7 @@ export function exportDay(day: string, blocks: Drop[], etches: Map<string, Etch>
       )
     }
   }
-  saveFile('runedrop-' + day + '.csv', rows.join('\r\n'), 'text/csv;charset=utf-8')
+  saveFile('runecal-' + day + '.csv', rows.join('\r\n'), 'text/csv;charset=utf-8')
 }
 
 // Never copy a local file path, private preview host, or query string.
@@ -118,9 +120,9 @@ export function calendarEvent(name: string, time: number) {
   const body = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//RuneDrop//Rune unlocks//EN',
+    'PRODID:-//RuneCal//Rune unlocks//EN',
     'BEGIN:VEVENT',
-    'UID:' + name + '-' + height + '@runedrop.invalid',
+    'UID:' + name + '-' + height + '@runecal.invalid',
     'DTSTAMP:' + date(Date.now() / 1000),
     'DTSTART:' + date(time),
     'DTEND:' + date(time + 600),

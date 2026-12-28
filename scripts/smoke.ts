@@ -4,7 +4,7 @@ import { validChain } from '../shared/feed.ts'
 import { heightOf, type RuneInfo } from '../shared/types.ts'
 import { type Markets, type OrderBook } from '../shared/market.ts'
 
-const base = new URL(process.argv[2] || 'https://runedrop-calendar.vercel.app/')
+const base = new URL(process.argv[2] || 'https://runecal-live.vercel.app/')
 if (base.protocol !== 'https:' || base.username || base.password)
   throw new Error('Provide a public HTTPS URL')
 
@@ -18,7 +18,7 @@ async function query(path: string) {
 }
 const root = await query('/')
 const html = await root.text()
-assert.match(html, /<title>RuneDrop/)
+assert.match(html, /<title>RuneCal/)
 assert.match(root.headers.get('content-security-policy') ?? '', /script-src 'self'/)
 const script = html.match(/<script[^>]+src="([^"]+)"/)?.[1]
 assert.ok(script)

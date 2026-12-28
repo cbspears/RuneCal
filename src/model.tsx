@@ -8,7 +8,7 @@ import { readLocal, storeLocal } from './utils'
 
 export const pages = ['Calendar', 'Map', 'Etches', 'Market', 'Watchlist'] as const
 export type Page = (typeof pages)[number]
-export type Sheet = 'search' | 'about' | 'network' | 'market-guide' | null
+export type Sheet = 'search' | 'about' | 'network' | 'market-guide' | 'transfer' | null
 type LiveState = Parameters<Parameters<typeof followChain>[1]>[0]
 export interface Model extends LiveState {
   now: number
@@ -24,6 +24,7 @@ export interface Model extends LiveState {
   ticker: string
   close: () => void
   saved: string[]
+  importSaved: (names: string[]) => void
   toggle: (name: string) => void
   etches: Map<string, Etch>
   remember: (etch: Etch) => void
@@ -107,6 +108,13 @@ function useLive() {
   return { ...state, refresh: () => follower.current?.refresh() }
 }
 
+function localWatchlist() {
+  const items = readLocal<unknown>('watchlist', [])
+  return Array.isArray(items)
+    ? [...new Set(items.filter((item) => typeof item === 'string' && validTicker(item)).map(canonical))]
+    : []
+}
+
 export function Provider({ children }: { children: ReactNode }) {
   const live = useLive()
   const [{ page, ticker }, setRoute] = useState(route)
@@ -118,12 +126,7 @@ export function Provider({ children }: { children: ReactNode }) {
   )
   const [message, setMessage] = useState('')
   const [focus, setFocus] = useState<{ height: number } | null>(null)
-  const [saved, setSaved] = useState<string[]>(() => {
-    const items = readLocal('watchlist', [])
-    return Array.isArray(items)
-      ? [...new Set(items.filter((item) => typeof item === 'string' && validTicker(item)).map(canonical))]
-      : []
-  })
+  const [saved, setSaved] = useState<string[]>(localWatchlist)
   const [historical, setHistorical] = useState(new Map<string, Etch>())
   const remember = (etch: Etch) => {
     if (blockOf(etch) >= FIRST_SHORT) return
@@ -142,19 +145,21 @@ export function Provider({ children }: { children: ReactNode }) {
     window.clearTimeout(dismiss.current)
     dismiss.current = window.setTimeout(() => setMessage(''), 2400)
   }
+  function saveWatchlist(next: string[], message: string) {
+    setSaved(next)
+    toast(storeLocal('watchlist', next) ? message : 'Storage unavailable. Changes last for this visit.')
+  }
   function toggle(name: string) {
     const key = canonical(name)
     const has = saved.includes(key)
     const next = has ? saved.filter((n) => n !== key) : [...saved, key]
-    setSaved(next)
-    const stored = storeLocal('watchlist', next)
-    toast(
-      !stored
-        ? 'Storage unavailable. Changes last for this visit.'
-        : has
-          ? key + ' removed from watchlist'
-          : key + ' added to watchlist',
-    )
+    saveWatchlist(next, key + (has ? ' removed from watchlist' : ' added to watchlist'))
+  }
+  function importSaved(names: string[]) {
+    const next = [...new Set([...saved, ...names.filter(validTicker).map(canonical)])]
+    const count = next.length - saved.length
+    saveWatchlist(next, 'Added ' + count + (count === 1 ? ' ticker' : ' tickers'))
+    show(null)
   }
   const close = () => {
     show(null)
@@ -186,11 +191,8 @@ export function Provider({ children }: { children: ReactNode }) {
       show(null)
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'runedrop:watchlist') {
-        const items = readLocal<string[]>('watchlist', [])
-        if (Array.isArray(items))
-          setSaved([...new Set(items.filter((x) => typeof x === 'string' && validTicker(x)).map(canonical))])
-      }
+      if (!event.key || event.key === 'runecal:watchlist' || event.key === 'runedrop:watchlist')
+        setSaved(localWatchlist())
     }
     window.addEventListener('hashchange', onHash)
     window.addEventListener('storage', onStorage)
@@ -202,7 +204,7 @@ export function Provider({ children }: { children: ReactNode }) {
   }, [])
   useEffect(() => {
     document.title =
-      (ticker ? ticker + ' · ' : '') + 'RuneDrop · ' + (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
+      (ticker ? ticker + ' · ' : '') + 'RuneCal · ' + (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
   }, [page, ticker])
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -241,6 +243,7 @@ export function Provider({ children }: { children: ReactNode }) {
         show,
         close,
         saved,
+        importSaved,
         toggle,
         etches,
         remember,

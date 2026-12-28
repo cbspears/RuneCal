@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowRight,
+  ArrowRightLeft,
   ArrowUp,
   ArrowUpDown,
   BadgeInfo,
@@ -229,7 +230,7 @@ export function Etches() {
       [e.name, e.id, blockOf(e), new Date(e.time * 1000).toISOString(), e.fee, e.vsize, e.tx].join(','),
     )
     saveFile(
-      'runedrop-etches.csv',
+      'runecal-etches.csv',
       ['ticker,rune_id,block,utc,fee_sats,vbytes,txid', ...lines].join('\r\n'),
       'text/csv;charset=utf-8',
     )
@@ -524,10 +525,16 @@ export function Watchlist() {
   return (
     <>
       <Intro title="Watchlist" copy="Saved in this browser. Upcoming names appear first.">
-        <button className="button primary" onClick={() => show('search')}>
-          <Search size={16} />
-          Find a ticker
-        </button>
+        <div className="row gap6">
+          <button className="button secondary" onClick={() => show('transfer')}>
+            <ArrowRightLeft size={16} />
+            Transfer
+          </button>
+          <button className="button primary" onClick={() => show('search')}>
+            <Search size={16} />
+            Find a ticker
+          </button>
+        </div>
       </Intro>
       {items.length ? (
         <section className="panel watch-panel">
