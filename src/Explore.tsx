@@ -17,10 +17,11 @@ import {
 } from 'lucide-react'
 import { useApp } from './model'
 import { ActiveMarkets } from './Trading'
+import { CurrentFee, EtchFee, FeeButton } from './Fees'
 import { Empty, Glyph, Out, Pager, Pick, SaveStar, TimePlot } from './ui'
 import { blockOf, canonical, FIRST_SHORT, heightOf, type Etch } from '../shared/types'
 import { DAY, estimatedTime, feeWindows, formatUnits, unlockHeight, type FeeWindow } from '../shared/runes'
-import { clock, dateTime, fmt, marketUrl, saveFile, stamp, txUrl } from './utils'
+import { clock, dateTime, fmt, marketUrl, saveFile, stamp } from './utils'
 
 function Intro({ title, copy, children }: { title: string; copy: string; children?: ReactNode }) {
   return (
@@ -151,6 +152,7 @@ function FeeChart({
               <strong>{stamp(active.start, zone)}</strong>
               <span>{active.items.length} etches</span>
               <span>{fmt(active.amount)} sats</span>
+              <CurrentFee sats={active.amount} />
             </div>
           )}
         </TimePlot>
@@ -239,7 +241,7 @@ export function Etches() {
     <>
       <Intro
         title="Etches"
-        copy={'Confirmed Bitcoin fees for named Runes since block ' + fmt(FIRST_SHORT) + '.'}
+        copy={'Confirmed fees since block ' + fmt(FIRST_SHORT) + '. Hover or tap a fee for USD.'}
       >
         <div className="seg large">
           {feeWindows.map((p) => (
@@ -268,21 +270,39 @@ export function Etches() {
           </div>
           <div>
             <span>Total fees</span>
-            <b>
-              {fmt(total)} <small>sats</small>
-            </b>
+            {fees.length ? (
+              <FeeButton className="summary-fee" sats={total}>
+                <b>
+                  {fmt(total)} <small>sats</small>
+                </b>
+              </FeeButton>
+            ) : (
+              <b>—</b>
+            )}
           </div>
           <div>
             <span>Median fee</span>
-            <b>
-              {fees.length ? fmt(median) : '—'} <small>sats</small>
-            </b>
+            {fees.length ? (
+              <FeeButton className="summary-fee" sats={median}>
+                <b>
+                  {fmt(median)} <small>sats</small>
+                </b>
+              </FeeButton>
+            ) : (
+              <b>—</b>
+            )}
           </div>
           <div>
             <span>Highest fee</span>
-            <b>
-              {fees.length ? fmt(fees.at(-1)!) : '—'} <small>sats</small>
-            </b>
+            {fees.length ? (
+              <FeeButton className="summary-fee" sats={fees.at(-1)!}>
+                <b>
+                  {fmt(fees.at(-1)!)} <small>sats</small>
+                </b>
+              </FeeButton>
+            ) : (
+              <b>—</b>
+            )}
           </div>
         </div>
       </div>
@@ -341,9 +361,7 @@ export function Etches() {
             <span className="mono">
               {feeRate(e) < 0 ? '…' : feeRate(e).toFixed(1)} <small>sat/vB</small>
             </span>
-            <Out className="fee" href={txUrl(e.tx)}>
-              <b>{e.fee === null ? '…' : fmt(e.fee)}</b> sats
-            </Out>
+            <EtchFee etch={e} />
             <SaveStar name={e.name} />
           </div>
         ))}

@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { etchingHtml } from '../server/metadata.ts'
 import { describe, socialCard, socialRequest, tickerHtml } from '../server/social.ts'
 import { runePath, cardPath, pathTicker } from '../shared/links.ts'
 import { glyphFor } from '../shared/glyph.ts'
@@ -99,4 +100,18 @@ test('the pre-paint appearance script is explicitly allowed in the hosted conten
   const digest = createHash('sha256').update(script).digest('base64')
   const csp = config.headers[0].headers.find((h) => h.key === 'Content-Security-Policy')!.value
   assert.ok(csp.includes("script-src 'self' 'sha256-" + digest + "'"))
+})
+
+test('the standalone etching guide has its own canonical link and preview metadata', () => {
+  const page = etchingHtml(shell)
+  assert.match(page, /<title>How to etch a Bitcoin Rune \| RuneCal<\/title>/)
+  assert.ok(page.includes('rel="canonical" href="https://runecal.com/etching"'))
+  assert.ok(page.includes('property="og:url" content="https://runecal.com/etching"'))
+  assert.ok(page.includes('property="og:type" content="article"'))
+  assert.ok(page.includes('property="og:image" content="https://runecal.com/etching.png"'))
+  assert.ok(page.includes('name="twitter:image" content="https://runecal.com/etching.png"'))
+  assert.ok(!page.includes('rel="preload" as="image"'))
+  assert.ok(page.includes('name="twitter:title" content="How to etch a Bitcoin Rune | RuneCal"'))
+  assert.equal(page.split('property="og:title"').length, 2)
+  assert.ok(config.rewrites.some((r) => r.source === '/etching' && r.destination === '/etching.html'))
 })

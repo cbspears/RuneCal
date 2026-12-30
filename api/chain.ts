@@ -2,7 +2,7 @@ import { getCache, waitUntil } from '@vercel/functions'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { setTimeout as delay } from 'node:timers/promises'
 import baseline from '../data/mainnet.json' with { type: 'json' }
-import { checkBlocks, checkEtches, nowSeconds, updateFee, validChain } from '../shared/feed.js'
+import { checkBlocks, checkEtches, nowSeconds, updateFee, validChain, withKnownFees } from '../shared/feed.js'
 import { withFee } from '../shared/sources.js'
 import { heightOf, type Chain } from '../shared/types.js'
 
@@ -21,7 +21,7 @@ async function restore() {
     const blob = await getCache().get(cacheKey)
     if (typeof blob !== 'string') return
     const state = JSON.parse(gunzipSync(Buffer.from(blob, 'base64')).toString())
-    if (validChain(state) && state.checked > memory.checked) memory = state
+    if (validChain(state) && state.checked > memory.checked) memory = withKnownFees(state, memory)
   } catch {
     // Runtime cache is an optimization. Every record can be rebuilt from
     // public data and the last known-good snapshot.

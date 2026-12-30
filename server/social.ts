@@ -102,40 +102,4 @@ export function socialHeaders(card: SocialCard, image: boolean) {
   }
 }
 
-const escapeMeta = (s: string) =>
-  s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-export function tickerHtml(shell: string, card: SocialCard) {
-  const title = escapeMeta(card.title)
-  const desc = escapeMeta(card.description)
-  const alt = escapeMeta(card.alt)
-  // Replace the default metadata in place. Each field must have exactly one
-  // value before an unfurler or a browser has executed any JavaScript.
-  const metadata: Record<string, string> = {
-    description: desc,
-    'og:title': title,
-    'og:description': desc,
-    'og:url': card.url,
-    'og:image': card.image,
-    'og:image:alt': alt,
-    'twitter:title': title,
-    'twitter:description': desc,
-    'twitter:image': card.image,
-    'twitter:image:alt': alt,
-  }
-  return shell
-    .replace(/<meta\s+(name|property)="([^"]+)"\s+content="[^"]*"\s*\/?>/g, (source, attr, key) =>
-      Object.hasOwn(metadata, key)
-        ? '<meta ' + attr + '="' + key + '" content="' + metadata[key] + '" />'
-        : source,
-    )
-    .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '<link rel="canonical" href="' + card.url + '" />')
-    .replace(/<title>[^<]*<\/title>/, '<title>' + title + '</title>')
-    .replace(
-      /<noscript>[^<]*<\/noscript>/,
-      '<noscript><h1>' +
-        escapeMeta(card.label) +
-        '</h1><p>' +
-        desc +
-        '</p><a href="/">RuneCal calendar</a></noscript>',
-    )
-}
+export { pageHtml as tickerHtml } from './metadata.js'

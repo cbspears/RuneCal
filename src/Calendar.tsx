@@ -24,6 +24,7 @@ import { useApp } from './model'
 import { EraSummary } from './Eras'
 import { PickPreview } from './Picks'
 import { editorialNote } from '../shared/picks'
+import { EtchFee } from './Fees'
 import { Empty, Glyph, Out, Pick, SaveStar, TimePlot } from './ui'
 import {
   dayKey,
@@ -38,7 +39,7 @@ import {
   type Zone,
 } from '../shared/runes'
 import { FIRST_SHORT, heightOf } from '../shared/types'
-import { blockUrl, clock, exportDay, fmt, shortDate, txUrl } from './utils'
+import { blockUrl, clock, exportDay, fmt, shortDate } from './utils'
 import { words, pattern as classify } from '../shared/map'
 
 const patternFilters = [
@@ -694,9 +695,7 @@ function TopEtches() {
             <Glyph name={e.name} size={31} />
             <span>{e.name}</span>
           </button>
-          <Out href={txUrl(e.tx)} className="fee" title={'View the ' + e.name + ' transaction'}>
-            <b>{fmt(e.fee!)}</b> sats
-          </Out>
+          <EtchFee etch={e} />
         </div>
       ))}
       {!leaders.length && <Empty title="No confirmed fees">Try a longer time period.</Empty>}

@@ -43,6 +43,10 @@
   ],
   "rewrites": [
     {
+      "source": "/etching",
+      "destination": "/etching.html"
+    },
+    {
       "source": "/rune/:ticker",
       "destination": "/api/ticker?ticker=:ticker"
     },

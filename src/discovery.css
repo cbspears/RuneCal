@@ -476,18 +476,18 @@ button.era-bar[aria-pressed='true'] {
   border-top: 1px solid var(--line-soft);
   padding: 16px 0;
 }
-.era-z button {
+.era-z > button {
   gap: 10px;
   justify-content: flex-start;
   text-align: left;
   min-width: 0;
 }
-.era-z button > span:last-child {
+.era-z > button > span:last-child {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-.era-z button b {
+.era-z > button b {
   font: 600 14px var(--mono);
   overflow-wrap: anywhere;
 }
@@ -501,7 +501,7 @@ button.era-bar[aria-pressed='true'] {
   margin: 3px 0;
   flex-wrap: wrap;
 }
-.era-fees button {
+.era-fees .era-stat > button {
   font: 600 13px var(--mono);
   overflow-wrap: anywhere;
   min-width: 0;

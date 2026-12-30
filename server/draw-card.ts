@@ -105,7 +105,7 @@ function headline(ctx: SKRSContext2D, name: string) {
   }
 }
 
-export async function drawCard(card: SocialCard) {
+async function frame(key?: string) {
   const sky = await assets()
   const c = createCanvas(1200, 630)
   const ctx = c.getContext('2d')
@@ -113,7 +113,7 @@ export async function drawCard(card: SocialCard) {
   ctx.fillRect(0, 0, 1200, 630)
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(sky, -420, 0, 1890, 630)
-  stone(ctx, card.key)
+  if (key) stone(ctx, key)
   const grad = ctx.createLinearGradient(0, 0, 920, 0)
   for (const [offset, color] of [
     [0, '#131317'],
@@ -132,6 +132,34 @@ export async function drawCard(card: SocialCard) {
   ctx.fillStyle = vignette
   ctx.fillRect(0, 350, 1200, 280)
   wordmark(ctx)
+  return { c, ctx }
+}
+
+function address(ctx: SKRSContext2D) {
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#fff2da'
+  ctx.font = '600 25px "Rune Mono"'
+  ctx.letterSpacing = '-1px'
+  ctx.fillText('runecal.com', 1131, 565)
+}
+
+export async function drawGuideCard() {
+  const { c, ctx } = await frame()
+  ctx.font = '700 94px "Rune Space"'
+  ctx.letterSpacing = '-4px'
+  ctx.fillStyle = '#fff7ed'
+  ctx.fillText('How to etch', 63, 280)
+  ctx.fillText('a Bitcoin Rune', 63, 376)
+  ctx.font = '600 27px "Rune Mono"'
+  ctx.letterSpacing = '-1px'
+  ctx.fillStyle = '#ffad73'
+  ctx.fillText('5 steps  ·  Supply calculator', 70, 504)
+  address(ctx)
+  return c.encode('png')
+}
+
+export async function drawCard(card: SocialCard) {
+  const { c, ctx } = await frame(card.key)
   headline(ctx, card.label)
   function fact(x: number, label: string, value: string) {
     ctx.font = '600 21px "Rune Mono"'
@@ -145,10 +173,6 @@ export async function drawCard(card: SocialCard) {
   }
   fact(70, card.genesis ? 'ORIGIN' : 'UNLOCK BLOCK', card.genesis ? 'Genesis' : card.block)
   if (card.id) fact(390, 'RUNE ID', card.id)
-  ctx.textAlign = 'right'
-  ctx.fillStyle = '#fff2da'
-  ctx.font = '600 25px "Rune Mono"'
-  ctx.letterSpacing = '-1px'
-  ctx.fillText('runecal.com', 1131, 565)
+  address(ctx)
   return c.encode('png')
 }

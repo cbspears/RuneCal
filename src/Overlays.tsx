@@ -20,23 +20,14 @@ import {
 } from 'lucide-react'
 import { site, cardPath } from '../shared/links'
 import { canonical, FIRST_SHORT, heightOf, type RuneInfo } from '../shared/types'
-import { estimatedTime, formatUnits, namesAt, unlockHeight, validTicker } from '../shared/runes'
+import { estimatedTime, namesAt, unlockHeight, validTicker } from '../shared/runes'
 import { fetchRune, withFee } from '../shared/sources'
-import { useApp } from './model'
+import { pagePath, useApp } from './model'
+import { Tokenomics } from './Tokenomics'
+import { EtchFee } from './Fees'
 import { Offers } from './Trading'
 import { CopyButton, Dialog, Glyph, Out, SaveStar } from './ui'
-import {
-  blockUrl,
-  calendarEvent,
-  copy,
-  fmt,
-  marketUrl,
-  ordUrl,
-  saveFile,
-  stamp,
-  tickerUrl,
-  txUrl,
-} from './utils'
+import { blockUrl, calendarEvent, copy, fmt, marketUrl, ordUrl, saveFile, stamp, tickerUrl } from './utils'
 
 function SearchSheet() {
   const { open, etches, saved, chain, zone, asOf } = useApp()
@@ -164,7 +155,8 @@ async function lookup(name: string): Promise<RuneInfo | null> {
       })
       if (response.ok) {
         const record = await response.json()
-        if (record === null || canonical(record.etch.name) === name) return record
+        if (record === null || (canonical(record.etch.name) === name && typeof record.maxSupply === 'string'))
+          return record
       }
     } catch {
       /* A direct lookup still works if the host is unavailable. */
@@ -207,8 +199,9 @@ function RuneSheet({ name }: { name: string }) {
         if (data && !cached) remember(data.etch)
         setInfo(data)
         if (data && data.etch.fee === null && data.etch.id !== '1:0') {
-          const etch = await withFee(data.etch)
-          if (alive) setInfo({ ...data, etch })
+          // The transaction explorer can be down while ord is up.
+          const etch = await withFee(data.etch).catch(() => null)
+          if (alive && etch) setInfo({ ...data, etch })
         }
       })
       .catch(() => {
@@ -254,25 +247,36 @@ function RuneSheet({ name }: { name: string }) {
         <Offers name={e.name} id={e.id} />
       ) : (
         <>
-          <div className="detail-highlight">
-            <div>
-              {future ? <Clock3 /> : <Box />}
-              {future ? 'Estimated unlock' : 'Unlocked'}
+          {e ? (
+            <Tokenomics etch={e} info={info} tip={chain.indexed} />
+          ) : (
+            <div className="detail-highlight">
+              <div>
+                {future ? <Clock3 /> : <Box />}
+                {future ? 'Estimated unlock' : 'Unlocked'}
+              </div>
+              <strong>{time ? stamp(time, zone) + ' ' + zone : 'Block ' + fmt(height)}</strong>
+              <span>
+                {future
+                  ? fmt(height - tip) +
+                    (height - tip === 1 ? ' block away' : ' blocks away') +
+                    ' · About 10 minutes per block'
+                  : name.length > 12
+                    ? 'Eligible since Runes launched'
+                    : 'First eligible Bitcoin block'}
+              </span>
             </div>
-            <strong>{time ? stamp(time, zone) + ' ' + zone : 'Block ' + fmt(height)}</strong>
-            <span>
-              {future
-                ? fmt(height - tip) +
-                  (height - tip === 1 ? ' block away' : ' blocks away') +
-                  ' · About 10 minutes per block'
-                : name.length > 12
-                  ? 'Eligible since Runes launched'
-                  : 'First eligible Bitcoin block'}
-            </span>
-          </div>
+          )}
           <dl className="facts">
-            <dt>Unlock block</dt>
-            <dd>{future ? '#' + fmt(height) : <Out href={blockUrl(height)}>#{fmt(height)}</Out>}</dd>
+            <dt>{e && time ? 'Unlocked' : 'Unlock block'}</dt>
+            <dd className="unlock-value">
+              {e && time && (
+                <span>
+                  {stamp(time, zone)} {zone}
+                </span>
+              )}
+              {future ? '#' + fmt(height) : <Out href={blockUrl(height)}>#{fmt(height)}</Out>}
+            </dd>
             {e && (
               <>
                 <dt>Rune ID</dt>
@@ -292,9 +296,7 @@ function RuneSheet({ name }: { name: string }) {
                     </dd>
                     <dt>Etching fee</dt>
                     <dd>
-                      <Out href={txUrl(e.tx)}>
-                        {e.fee !== null ? fmt(e.fee) + ' sats' : 'View transaction'}
-                      </Out>
+                      <EtchFee etch={e} />
                     </dd>
                     {e.vsize && e.fee !== null && (
                       <>
@@ -306,31 +308,33 @@ function RuneSheet({ name }: { name: string }) {
                 )}
               </>
             )}
-            {info && (
-              <>
-                <dt>Circulating units</dt>
-                <dd>
-                  {formatUnits((BigInt(info.issued) - BigInt(info.burned)).toString(), info.divisibility)}{' '}
-                  {info.symbol}
-                </dd>
-                <dt>Mint status</dt>
-                <dd>{info.mintable ? 'Open' : info.fixed ? 'Fixed supply' : 'Closed'}</dd>
-              </>
-            )}
           </dl>
-          {!future && !info && (
+          {!future && (!info || failed) && (
             <div className="detail-note">
               {failed ? (
                 <>
-                  Couldn’t refresh the Rune record.{' '}
+                  {info
+                    ? 'Supply may be out of date.'
+                    : cached
+                      ? 'Live supply unavailable. Showing saved etch data.'
+                      : 'Couldn’t refresh the Rune record.'}{' '}
                   <button className="link-button" onClick={() => setRetry((n) => n + 1)}>
                     Retry
                   </button>
                 </>
               ) : info === undefined ? (
-                'Checking the public Rune index…'
+                cached ? (
+                  'Checking live supply…'
+                ) : (
+                  'Checking the public Rune index…'
+                )
               ) : cached ? (
-                'The latest record is unavailable. Showing the saved etch.'
+                <>
+                  The latest record is unavailable. Showing the saved etch.{' '}
+                  <button className="link-button" onClick={() => setRetry((n) => n + 1)}>
+                    Retry
+                  </button>
+                </>
               ) : verified ? (
                 'No confirmed etch was found. A pending transaction may still claim this name.'
               ) : (
@@ -389,6 +393,11 @@ function RuneSheet({ name }: { name: string }) {
           View unlock block in calendar
           <ArrowRight size={15} />
         </button>
+      )}
+      {!offers && !e && page !== 'Etching' && (
+        <a className="jump" href={pagePath('Etching')}>
+          How to etch a Rune <ArrowRight size={15} />
+        </a>
       )}
       {!future && !e && !failed && verified && (
         <Out className="jump" href="https://unisat.io/runes/inscribe">
@@ -539,6 +548,7 @@ function TransferSheet() {
 }
 
 function AboutSheet() {
+  const { page } = useApp()
   return (
     <Dialog title="About RuneCal">
       <h2>
@@ -546,6 +556,11 @@ function AboutSheet() {
         How RuneCal works
       </h2>
       <div className="prose">
+        {page !== 'Etching' && (
+          <a className="button secondary" href={pagePath('Etching')}>
+            How to etch a Rune <ArrowRight size={15} />
+          </a>
+        )}
         <h3>What is a drop?</h3>
         <p>
           Each Bitcoin block can unlock a range of shorter Rune tickers. The first four-letter names unlocked
@@ -580,7 +595,9 @@ function AboutSheet() {
         <p>
           The full fee of each confirmed etching transaction, in satoshis, excluding separate commitment and
           mint transactions. The rankings cover user-chosen names since block 980,000 and omit automatically
-          assigned names. “Era” starts at that block.
+          assigned names. “Era” starts at that block. Hover, focus or tap a fee for USD estimates. Individual
+          fees use the hourly BTC price near confirmation and the current price from mempool.space. Totals and
+          chart intervals use the current price. The arrow opens the transaction.
         </p>
         <h3>How current are market prices?</h3>
         <p>
@@ -643,7 +660,7 @@ function NetworkSheet() {
           index is behind, RuneCal rechecks every five seconds.
         </p>
         <h3>Public data sources</h3>
-        <Out href="https://mempool.space/">mempool.space · blocks and fees</Out>
+        <Out href="https://mempool.space/">mempool.space · blocks, fees and BTC prices</Out>
         <Out href="https://blockstream.info/">Blockstream · fallback explorer</Out>
         <Out href="https://charlie.ordinals.net/runes">ord · confirmed Rune records</Out>
         <Out href="https://ordinals.unisat.io/runes">UniSat · fallback index</Out>

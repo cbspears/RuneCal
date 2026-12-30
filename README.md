@@ -2,7 +2,7 @@
 
 A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterday, what is dropping today and what to watch tomorrow. Find memorable names, compare all twelve unlock eras, explore the four-letter map and inspect UniSat listings. The site starts in dark mode and remembers your theme choice on this device.
 
-**[Open RuneCal](https://runecal.com/)** · [Upcoming picks](https://runecal.com/#picks) · [Unlock eras](https://runecal.com/#eras) · [Ticker map](https://runecal.com/#map) · [Etches](https://runecal.com/#etches) · [Market](https://runecal.com/#market)
+**[Open RuneCal](https://runecal.com/)** · [Upcoming picks](https://runecal.com/#picks) · [Unlock eras](https://runecal.com/#eras) · [Ticker map](https://runecal.com/#map) · [Etches](https://runecal.com/#etches) · [Market](https://runecal.com/#market) · [How to etch](https://runecal.com/etching)
 
 [![RuneCal's upcoming picks above the daily timeline, block browser and top etches](./docs/calendar.png)](https://runecal.com/)
 
@@ -15,7 +15,15 @@ A live calendar for short Bitcoin Rune names. See which tickers unlocked yesterd
 - Save names locally, copy a ticker link, export filtered rows as CSV or download a future unlock as a calendar event. Calendar files capture an estimate at export time and cannot update themselves.
 - Moving to another browser or domain? On the original site, open **Watchlist → Transfer** and export your tickers. On the new site, choose the same menu, select the text file and review the names before adding them. The import runs locally, ignores duplicates and keeps existing tickers.
 - Compare fees over 24 hours, seven days or the full tracked period. Click a chart interval to focus the table and export on that period.
+- Hover, focus or tap an underlined fee to compare its estimated dollar value at confirmation and today. The arrow beside the amount opens the Bitcoin transaction.
+- Select an etched ticker like [XKCD](https://runecal.com/rune/XKCD) for its **Tokenomics** snapshot. Expand the supply breakdown for exact quantities, burns, decimal places, mint terms and any opening or closing blocks.
 - Open **Listings** on an etched Rune to see up to eight low-priced fixed offers on UniSat. Check the Rune ID, quantities, fees and current orders on UniSat before trading.
+
+## Learn how to etch
+
+[How to etch a Rune](https://runecal.com/etching) walks through choosing a name, setting supply rules, reviewing costs, waiting for the commitment and verifying the result. The calculator starts with XKCD's terms. A premine of 630,000 plus 97,000 possible mints of 210 gives a maximum of 21 million units. Edit the inputs to try a different supply. Calculator inputs stay on your device. RuneCal cannot sign or broadcast transactions.
+
+[![The five-step etching guide with an interactive supply calculator](./docs/etching.png)](https://runecal.com/etching)
 
 ## Discover upcoming names
 
@@ -45,6 +53,10 @@ The [historical ledger](./data/eras.json) and [opening samples](./data/openings.
 
 **Fee rankings** include user-chosen names etched since block 980,000, including names longer than four letters. Fees are the full confirmed etching transaction fee, in satoshis. Separate commitments and mint transactions are excluded. The fee rate uses the transaction's virtual size. Outstanding lookups are excluded from fee statistics. The calendar's Etched filter groups by the day a name unlocked. The Etches page groups by the transaction's block timestamp.
 
+**Dollar estimates** multiply the fee in sats by BTC/USD and divide by 100 million. Individual etches use an hourly [mempool.space](https://mempool.space/) quote near the block time and a separate current quote. Summary statistics and chart intervals use the current quote only. If a price is unavailable, the fee remains visible in sats. Price requests send no ticker or transaction ID.
+
+**Tokenomics** uses the public ord record. Issued units equal the premine plus completed mints times units per mint. Circulating units subtract burns. The maximum assumes the full mint cap is used, even if a mint window closes early. The progress bar divides that maximum into premine, minted and unissued units. RuneCal reports burns separately. A start block is inclusive and an end block is exclusive. If the index is unavailable, a saved etch can still supply the premine and decimal places.
+
 **Market data** comes from [UniSat's read-only Runes queries](https://docs.unisat.io/developer-support/open-api-documentation/api-for-bitcoin/unisat-marketplace/runes-marketplace). Activity covers UniSat's one-day volume, with price in sats per unit. Newly etched Runes can have zero listings. Listings may change before the next refresh. Transactions take place on UniSat and transfer units of an existing Rune. A ticker stays attached to its original etch. See the [protocol handbook](https://docs.ordinals.com/runes.html) and [UniSat trading guide](https://docs.unisat.io/misc/knowledge-base/runes/how-to-trade-runes).
 
 **Visual identifiers** are deterministic patterns derived locally from each name. They carry no verification or affiliation.
@@ -54,7 +66,8 @@ The [historical ledger](./data/eras.json) and [opening samples](./data/openings.
 1. A checked-in mainnet snapshot makes the calendar immediately usable. On Vercel, `GET /api/chain` supplies a more recent snapshot from a shared, on-demand cache.
 2. The browser follows [mempool.space](https://mempool.space/docs/api/websocket) for block announcements, checks HTTP every 30 seconds and can fall back to [Blockstream](https://blockstream.info/). It checks linked headers across gaps. A conflicting tip invalidates affected data and triggers a rebuild.
 3. The Rune index comes from the public [ord server](https://charlie.ordinals.net/status) with [UniSat's public ord server](https://ordinals.unisat.io/status) as a fallback. RuneCal retries a lagging index every five seconds. It checks the tip hash, record sequence and block times before reporting sync. Fee lookups run separately.
-4. `GET /api/rune?ticker=XMAS` returns the individual record. `GET /api/market` returns aggregate activity and `GET /api/market?ticker=XMAS` returns a compact order book. For market requests use the exact spaced name from ord. The app displays provider timestamps and distinguishes an outage from an empty book. A short rate limit triggers one retry. If the update fails, the server can return the last result for up to 15 minutes with a stale flag.
+4. [`GET /api/rune?ticker=XKCD`](https://runecal.com/api/rune?ticker=XKCD) returns the individual record, including mint terms when present. Quantities such as `issued`, `maxSupply` and `burned` are base-unit integer strings. Use `divisibility` to place the decimal point. Mint counts and caps are whole counts.
+5. `GET /api/market` returns aggregate activity and `GET /api/market?ticker=XMAS` returns a compact order book. For market requests use the exact spaced name from ord. The app displays provider timestamps and distinguishes an outage from an empty book. A short rate limit triggers one retry. If the update fails, the server can return the last result for up to 15 minutes with a stale flag.
 
 Open **Data sources** in the footer to see the Bitcoin height, Rune index lag, last check, stream status and fee coverage. Indexing, CDN caches, traffic and upstream limits can affect freshness. The fallback snapshot only represents its stated observation time.
 
@@ -74,7 +87,7 @@ npx playwright install chromium
 npm run check
 ```
 
-The checks include era and observation-window boundaries, social metadata and card rendering, exhaustive unlock coverage of all 475,254 names with one to four letters, protocol boundaries, chain reorganization, stale index pages, large integer handling, browser navigation, downloads, simulated outages, ten viewport widths and automated accessibility checks in both themes.
+The checks include era and observation-window boundaries, social metadata and card rendering, exhaustive unlock coverage of all 475,254 names with one to four letters, protocol boundaries, chain reorganization, stale index pages, large integer handling, browser navigation, downloads, simulated outages, 13 viewport widths and automated accessibility checks in both themes.
 
 | Command                        | Purpose                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |

@@ -262,7 +262,7 @@ test('a live block arrives before ord, then the index catches up', async ({ page
   await expect(page.getByRole('dialog')).toContainText('In sync')
 })
 
-for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
+for (const width of [320, 375, 390, 550, 551, 715, 716, 768, 900, 901, 1024, 1280, 1728]) {
   test('responsive navigation, detail and no horizontal overflow at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 830 })
     await visit(page)
@@ -274,7 +274,7 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
         window.innerWidth,
         ...[
           ...document.querySelectorAll(
-            'dialog[open],.market-item,.filter-line,.metrics,.head-inner,.tag,.chart-head,.preview-cards > div',
+            'dialog[open],.market-item,.filter-line,.metrics,.head-inner,.tag,.chart-head,.preview-cards > div,.rank,.table-row,.guide-steps,.guide-calculator,.guide-links,.tokenomics,.confirmation-labels',
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
@@ -296,6 +296,9 @@ for (const width of [320, 375, 390, 550, 715, 768, 900, 1024, 1280, 1728]) {
     await check()
     await button(page, 'Close').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.locator('.learn-etching').click()
+    await expect(page.locator('.guide-steps h2')).toHaveCount(5)
+    await check()
     for (const name of ['Picks', 'Map', 'Eras', 'Etches', 'Market', 'Watchlist', 'Calendar']) {
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.locator('nav a[aria-current]')).toHaveText(name)
@@ -324,6 +327,20 @@ for (const theme of ['light', 'dark']) {
       expect.soft(failures, page.url()).toEqual([])
     }
     await audit()
+    await stubQuotes(page)
+    await stubXkcd(page)
+    await page.locator('.rank .fee-amount').first().hover()
+    await expect(page.locator('.usd-tip')).toContainText('per BTC')
+    await audit()
+    await page.keyboard.press('Escape')
+    await page.getByRole('link', { name: 'How to etch', exact: true }).click()
+    await expect(page.locator('.guide')).toBeVisible()
+    await audit()
+    await page.locator('.guide-example').click()
+    await expect(page.locator('.tokenomics')).toContainText('Open mint')
+    await page.locator('.tokenomics summary').click()
+    await audit()
+    await button(page, 'Close').click()
     for (const name of ['Etches', 'Market', 'Watchlist', 'Map', 'Picks', 'Eras']) {
       await page.getByRole('link', { name, exact: true }).click()
       await expect(page.locator('nav a[aria-current]')).toHaveText(name)
@@ -501,6 +518,27 @@ test('watchlist transfer previews a local text file and merges only validated ne
   await page.reload()
   await expect(page.locator('.watch-row')).toHaveCount(2)
   expect(requests).toEqual([])
+})
+
+test('a newly checked browser snapshot keeps confirmed fees when a price source is down', async ({
+  page,
+}) => {
+  const cached = {
+    ...chain,
+    checked: chain.checked + 1,
+    etches: chain.etches.map((e) => (e.name === 'XKCD' ? { ...e, fee: null, vsize: null } : e)),
+  }
+  await page.addInitScript(
+    (value) => localStorage.setItem('runecal:mainnet-v3', value),
+    JSON.stringify(cached),
+  )
+  await page.route('https://**/v1/prices', (r) => r.fulfill({ json: { time: chain.checked, USD: 80000 } }))
+  await visit(page, 'calendar/rune/XKCD')
+  const fee = page.locator('dialog .fee-amount')
+  await expect(fee).toHaveText('209 sats')
+  await fee.hover()
+  const estimates = page.locator('dialog .quote-entry strong')
+  await expect(estimates).toHaveText(['Unavailable', '≈ $0.17'])
 })
 
 test('a blocked storage API and a corrupted saved snapshot are safe', async ({ page }) => {
@@ -735,4 +773,173 @@ test('Eras and Picks remain operable on a narrow screen, including the largest d
     await expect(choice).toHaveAttribute('aria-pressed', 'true')
     await noOverflow()
   }
+})
+
+async function stubXkcd(page: Page, burned = 0) {
+  const e = chain.etches.find((etch) => etch.name === 'XKCD')!
+  await page.route('https://**/rune/XKCD', (r) =>
+    r.fulfill({
+      json: {
+        id: e.id,
+        mintable: true,
+        entry: {
+          spaced_rune: e.name,
+          block: 981758,
+          number: e.number,
+          timestamp: e.time,
+          etching: e.tx,
+          divisibility: 2,
+          symbol: '🎨',
+          premine: 63000000,
+          burned,
+          mints: 50,
+          terms: { amount: 21000, cap: 97000, height: [981758, 1000000], offset: [null, 1000] },
+        },
+      },
+    }),
+  )
+}
+
+async function stubQuotes(page: Page) {
+  await page.route('https://**/v1/prices', (r) => r.fulfill({ json: { time: chain.checked, USD: 80000 } }))
+  await page.route('https://**/historical-price?**', (r) => {
+    const url = new URL(r.request().url())
+    return r.fulfill({ json: { prices: [{ time: Number(url.searchParams.get('timestamp')), USD: 50000 }] } })
+  })
+}
+
+test('fee hints compare historical and current USD, preserve transaction links and support Escape', async ({
+  page,
+}) => {
+  await stubQuotes(page)
+  await visit(page)
+  const tip = page.getByRole('tooltip')
+  const first = page.locator('.rank').first()
+  const amount = first.locator('.fee-amount')
+  await amount.hover()
+  await expect(tip).toContainText('When etched')
+  await expect(tip).toContainText('Today')
+  await expect(tip).toContainText('per BTC')
+  await expect(first.getByRole('link')).toHaveAttribute(
+    'href',
+    /^https:\/\/mempool\.space\/tx\/[a-f0-9]{64}$/,
+  )
+  await amount.click()
+  const next = page.locator('.rank').nth(1)
+  await next.locator('.fee-amount').hover()
+  await expect(next.getByRole('tooltip')).toContainText('per BTC')
+  await expect(tip).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await page.goto(url + '#calendar/rune/XMAS')
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.fee-amount').focus()
+  await expect(tip).toContainText('$120.10')
+  await expect(tip).toContainText('$192.16')
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await button(page, 'Close').click()
+  await page.getByRole('link', { name: 'Etches', exact: true }).click()
+  await page.locator('.summary-fee').first().hover()
+  await expect(tip).toContainText('Today')
+  await expect(tip).not.toContainText('When etched')
+  await page.locator('.table-row .fee-amount').first().hover()
+  await expect(tip).toContainText('When etched')
+  await page.getByRole('link', { name: 'Eras', exact: true }).click()
+  await button(page, 'First name fee').click()
+  await page.locator('button.era-bar').first().hover()
+  await expect(tip).toContainText('When etched')
+})
+
+test.describe('touch fee details', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 600 } })
+  test('tap shows missing USD explicitly, stays on the site and closes on outside tap', async ({ page }) => {
+    await visit(page)
+    const trigger = page.locator('.rank .fee-amount').first()
+    await trigger.tap()
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toContainText('Unavailable')
+    await expect(tip).not.toContainText('$')
+    const box = await tip.boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+    await expect(page).toHaveURL(/#calendar$/)
+    expect(page.context().pages()).toHaveLength(1)
+    await page.locator('.rank-id').first().tap()
+    await expect(tip).toHaveCount(0)
+  })
+})
+
+test('an etched ticker opens with exact tokenomics, remaining allocation, burns and mint dates', async ({
+  page,
+}) => {
+  await stubXkcd(page, 505)
+  await visit(page, 'calendar/rune/XKCD')
+  const region = page.getByRole('region', { name: 'Tokenomics' })
+  await expect(region).toContainText('Open mint')
+  await expect(region).toContainText('640,494.95')
+  await expect(region).toContainText('21,000,000')
+  await expect(region).toContainText('5.05 burned')
+  await expect(region).toContainText('50 / 97,000 mints · 210 each')
+  await expect(region.locator('.supply-key b').first()).toHaveText('3%')
+  await region.locator('summary').click()
+  await expect(region).toContainText('640,500')
+  await expect(region).toContainText('#982,758')
+  await expect(region).toContainText('Decimal places')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(page.locator('dialog')).toBeVisible()
+  expect(await page.locator('dialog').evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1)
+})
+
+test('an unavailable index keeps the cached premine but never claims a circulating supply', async ({
+  page,
+}) => {
+  await visit(page, 'calendar/rune/XKCD')
+  const region = page.getByRole('region', { name: 'Tokenomics' })
+  await expect(region).toContainText('630,000')
+  await expect(region).not.toContainText('Circulating')
+  await expect(page.getByRole('dialog')).toContainText('Showing the saved etch')
+  await stubXkcd(page)
+  await button(page, 'Retry').click()
+  await expect(region).toContainText('21,000,000')
+  await expect(region).toContainText('Circulating')
+  await button(page, 'Close').click()
+  await visit(page, 'calendar/rune/BTC')
+  await expect(page.locator('.tokenomics')).toHaveCount(0)
+  await page.getByRole('link', { name: 'How to etch a Rune' }).click()
+  await expect(page.locator('.guide')).toBeVisible()
+})
+
+test('the etching guide models supply, checks names and preserves edits across ticker detail', async ({
+  page,
+}) => {
+  await stubXkcd(page)
+  await visit(page)
+  await page.getByRole('link', { name: 'How to etch', exact: true }).click()
+  await expect(page).toHaveURL(/#etching$/)
+  await expect(page).toHaveTitle('How to etch a Bitcoin Rune | RuneCal')
+  await expect(page.locator('.guide-steps h2')).toHaveCount(5)
+  await expect(page.locator('.confirm-blocks svg')).toHaveCount(6)
+  await expect(page.locator('.confirmation-labels')).toContainText((height + 6).toLocaleString('en-US'))
+  const total = page.locator('.plan-max strong')
+  await expect(total).toHaveText('21,000,000')
+  await page.getByLabel('Premine', { exact: true }).fill('1.23')
+  await page.getByLabel('Units per mint', { exact: true }).fill('0.125')
+  const cap = page.getByLabel('Mint cap', { exact: true })
+  await cap.fill('1.5')
+  await expect(page.locator('#plan-error')).toContainText('whole number')
+  await cap.fill('4')
+  await expect(total).toHaveText('1.73')
+  await page.locator('.guide-example').click()
+  await expect(page.locator('.tokenomics')).toContainText('21,000,000')
+  await button(page, 'Close').click()
+  await expect(total).toHaveText('1.73')
+  await button(page, 'Reset to XKCD').click()
+  await expect(total).toHaveText('21,000,000')
+  await button(page, 'Check a ticker').click()
+  await expect(page.getByRole('combobox', { name: 'Ticker name' })).toBeFocused()
+  await button(page, 'Close').click()
+  await page.getByRole('link', { name: 'Back to calendar' }).click()
+  await expect(page.locator('.hero')).toBeVisible()
 })

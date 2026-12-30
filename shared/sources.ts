@@ -1,4 +1,5 @@
 import { blockOf, canonical, FIRST_SHORT, heightOf, type Chain, type Etch, type RuneInfo } from './types.js'
+import { parseSupply, type RawTerms } from './supply.js'
 import { GENESIS, INTERVAL, LAST_UNLOCK, QUARTER } from './runes.js'
 
 const env = typeof process === 'undefined' ? {} : process.env
@@ -53,7 +54,7 @@ interface Entry {
   burned: string | number
   mints: string | number
   symbol: string | null
-  terms: { amount: string | number | null; cap: string | number | null } | null
+  terms: RawTerms | null
 }
 
 export function parseEtch(id: string, r: Entry): Etch {
@@ -117,22 +118,15 @@ export async function fetchRune(name: string, signal?: AbortSignal): Promise<Run
   if (canonical(r.spaced_rune) !== name) throw new Error('Ticker mismatch')
   if (
     typeof rune.mintable !== 'boolean' ||
-    (r.symbol !== null && (typeof r.symbol !== 'string' || [...r.symbol].length > 1)) ||
-    ![r.burned, r.mints, r.premine].every((n) => /^\d{1,39}$/.test(String(n)))
+    (r.symbol !== null && (typeof r.symbol !== 'string' || [...r.symbol].length !== 1))
   )
-    throw new Error('Invalid supply data')
-  const amount = BigInt(r.terms?.amount ?? 0)
-  const issued = BigInt(r.premine) + BigInt(r.mints) * amount
-  if (BigInt(r.burned) > issued) throw new Error('Invalid burned amount')
-  const fixed = !r.terms || amount === 0n || BigInt(r.mints) >= BigInt(r.terms.cap ?? 0)
+    throw new Error('Invalid Rune metadata')
   return {
+    ...parseSupply(r),
     etch: parseEtch(rune.id, r),
     divisibility: r.divisibility,
     symbol: r.symbol,
     mintable: rune.mintable,
-    fixed,
-    issued: String(issued),
-    burned: String(r.burned),
   }
 }
 

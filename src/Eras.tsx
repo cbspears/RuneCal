@@ -25,7 +25,8 @@ import {
   type Measure,
 } from '../shared/eras'
 import { useApp } from './model'
-import { blockUrl, dateTime, fmt, saveFile, txUrl } from './utils'
+import { blockUrl, dateTime, fmt, saveFile } from './utils'
+import { EtchFee, FeeButton } from './Fees'
 import { Glyph, Out, Pick } from './ui'
 
 const percentage = (done: number, total: number) => {
@@ -273,7 +274,9 @@ function Rankings({ eras, active, inspect }: { eras: Era[]; active: Era; inspect
           const rank = rankedRows.indexOf(e) + 1
           const partial = metric === 'All etches' && e.inProgress
           return (
-            <button
+            <FeeButton
+              sats={metric === 'First name fee' ? value : undefined}
+              time={e.z?.time}
               className="era-bar"
               key={e.length}
               data-length={e.length}
@@ -304,7 +307,7 @@ function Rankings({ eras, active, inspect }: { eras: Era[]; active: Era; inspect
                 <span className="visually-hidden">{metric === 'First name fee' ? ' sats' : ' etches'}</span>
               </strong>
               <ChevronRight size={14} />
-            </button>
+            </FeeButton>
           )
         })}
       </div>
@@ -404,7 +407,7 @@ function Detail({ era: e }: { era: Era }) {
               <small>{wait === 0 ? 'Etched at unlock' : 'Etched ' + fmt(wait!) + ' blocks later'}</small>
             </span>
           </button>
-          {e.z.fee !== null && <Out href={txUrl(e.z.tx)}>{fmt(e.z.fee)} sats</Out>}
+          {e.z.fee !== null && <EtchFee etch={e.z} />}
         </div>
       )}
       {e.start >= FIRST_SHORT && e.feeLeader && (
@@ -417,7 +420,7 @@ function Detail({ era: e }: { era: Era }) {
             <small>
               {fmt(e.priced)} of {fmt(e.named)} fees verified
             </small>
-            <Out href={txUrl(e.feeLeader.tx)}>{fmt(e.feeLeader.fee!)} sats</Out>
+            <EtchFee etch={e.feeLeader} />
           </div>
         </div>
       )}

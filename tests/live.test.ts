@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../data/mainnet.json' with { type: 'json' }
-import { checkBlocks, checkEtches, validChain, updateFee } from '../shared/feed.ts'
+import { checkBlocks, checkEtches, validChain, updateFee, withKnownFees } from '../shared/feed.ts'
 import { collectEtches, fetchRune, loadHeaders, withFee } from '../shared/sources.ts'
 import { blockOf, FIRST_SHORT, heightOf } from '../shared/types.ts'
 
@@ -38,6 +38,22 @@ test('current cache is valid and malformed responses are rejected', () => {
   assert.equal(validChain({ ...data, indexed: h + 1 }), false)
   assert.equal(validChain({ ...data, etches: [{ ...data.etches[0], time: 2 }] }), false)
   assert.equal(validChain({ ...data, tipHash: 'invalid' }), false)
+})
+
+test('a newer snapshot inherits only missing fees from the same confirmed transactions', () => {
+  const original = data.etches[0]
+  const missing = { ...original, fee: null, vsize: null, number: original.number + 10 }
+  const other = { ...data.etches[1], fee: 0, vsize: 50 }
+  const next = { ...data, checked: data.checked + 1, etches: [other, missing] }
+  const merged = withKnownFees(next, data)
+  assert.equal(merged.checked, next.checked)
+  assert.deepEqual(merged.etches, [other, { ...missing, fee: original.fee, vsize: original.vsize }])
+  assert.equal(next.etches[1].fee, null)
+  for (const different of [{ id: '1:0' }, { tx: 'f'.repeat(64) }, { time: original.time + 1 }]) {
+    const fork = { ...next, etches: [{ ...missing, ...different }] }
+    assert.equal(withKnownFees(fork, data), fork)
+  }
+  assert.equal(withKnownFees(merged, data), merged)
 })
 
 test('a new block updates the schedule while ord is lagging', async (t) => {

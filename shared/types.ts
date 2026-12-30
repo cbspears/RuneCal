@@ -30,6 +30,14 @@ export interface RuneInfo {
   etch: Etch
   divisibility: number
   issued: string
+  maxSupply: string
+  mints: string
+  terms: {
+    amount: string
+    cap: string
+    start: string | null
+    end: string | null
+  } | null
   burned: string
   mintable: boolean
   fixed: boolean

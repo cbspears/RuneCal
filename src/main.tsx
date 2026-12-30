@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
+  BookOpen,
   Box,
   CircleHelp,
   CalendarDays,
@@ -20,11 +21,12 @@ import {
 } from 'lucide-react'
 import { TickerMap } from './Map'
 import { Calendar } from './Calendar'
+import { EtchingGuide } from './EtchingGuide'
 import { Eras } from './Eras'
 import { Picks } from './Picks'
 import { Etches, Market, Watchlist } from './Explore'
 import { Overlays } from './Overlays'
-import { pages, Provider, useApp } from './model'
+import { pagePath, pages, Provider, useApp } from './model'
 import { Mark, Out } from './ui'
 import { blockUrl, duration, fmt, stamp, storeLocal } from './utils'
 import { heightOf } from '../shared/types'
@@ -32,6 +34,7 @@ import { namesAt } from '../shared/runes'
 import { nowSeconds } from '../shared/feed'
 import './styles.css'
 import './discovery.css'
+import './learn.css'
 
 function Header() {
   const { page, saved, show } = useApp()
@@ -52,13 +55,13 @@ function Header() {
   return (
     <header className="top">
       <div className="wrap head-inner">
-        <a href="#calendar" className="brand">
+        <a href={pagePath('Calendar')} className="brand">
           <Mark />
           RuneCal
         </a>
         <nav id="navigation" className="nav" aria-label="Main">
           {pages.map((p) => (
-            <a key={p} href={'#' + p.toLowerCase()} aria-current={page === p ? 'page' : undefined}>
+            <a key={p} href={pagePath(p)} aria-current={page === p ? 'page' : undefined}>
               {React.createElement(icons[p], { size: 17, className: p.toLowerCase() })} {p}
               {p === 'Watchlist' && saved.length > 0 && <em>{saved.length}</em>}
             </a>
@@ -112,11 +115,17 @@ function Hero() {
     <section className="hero" aria-labelledby="calendar-title">
       <div className="scene" aria-hidden="true" />
       <div className="hero-copy">
-        <button onClick={() => show('network')} className="eyebrow chain-status">
-          <span className={'beacon' + (online ? '' : ' waiting')} />
-          {online ? 'Bitcoin mainnet' : error ? 'Cached snapshot' : 'Syncing Bitcoin'}
-          {online && catchingUp && <span className="catch-up"> · indexing</span>}
-        </button>
+        <div className="hero-kicker">
+          <button onClick={() => show('network')} className="eyebrow chain-status">
+            <span className={'beacon' + (online ? '' : ' waiting')} />
+            {online ? 'Bitcoin mainnet' : error ? 'Cached snapshot' : 'Syncing Bitcoin'}
+            {online && catchingUp && <span className="catch-up"> · indexing</span>}
+          </button>
+          <a href={pagePath('Etching')} className="learn-etching">
+            <BookOpen size={14} />
+            How to etch
+          </a>
+        </div>
         <h1 id="calendar-title">Rune Calendar</h1>
         <div className="metrics">
           <div>
@@ -197,6 +206,7 @@ function App() {
           </button>
         )}
         {page === 'Calendar' && <Calendar />}
+        {page === 'Etching' && <EtchingGuide />}
         {page === 'Picks' && <Picks />}
         {page === 'Eras' && <Eras />}
         {page === 'Map' && <TickerMap />}
@@ -217,7 +227,7 @@ function App() {
         </div>
         <div>
           <button onClick={() => show('about')}>How it works</button>
-          <Out href="https://docs.ordinals.com/runes.html">Runes guide</Out>
+          <a href={pagePath('Etching')}>Etching guide</a>
           <button onClick={() => show('network')}>Data sources</button>
         </div>
       </footer>

@@ -111,6 +111,22 @@ export function updateFee(chain: Chain, etch: Etch) {
   return { ...chain, etches: chain.etches.map((e) => (e.tx === etch.tx && e.id === etch.id ? etch : e)) }
 }
 
+// Header freshness and fee coverage advance independently. Keep the selected
+// chain authoritative and carry over only fees for matching confirmations.
+export function withKnownFees(chain: Chain, previous: Chain): Chain {
+  if (!chain.etches.some((e) => e.fee === null)) return chain
+  const known = new Map(previous.etches.filter((e) => e.fee !== null).map((e) => [e.tx, e]))
+  let changed = false
+  const etches = chain.etches.map((e) => {
+    if (e.fee !== null) return e
+    const prior = known.get(e.tx)
+    if (!prior || prior.id !== e.id || prior.time !== e.time) return e
+    changed = true
+    return { ...e, fee: prior.fee, vsize: prior.vsize }
+  })
+  return changed ? { ...chain, etches } : chain
+}
+
 type Snapshot = { chain: Chain; online: boolean; streaming: boolean; error?: string; catchingUp: boolean }
 
 // One subscriber per browser tab (or one per local server). Block signals
@@ -171,8 +187,7 @@ export function followChain(initial: Chain, emit: (data: Snapshot) => void) {
       if (current.indexed < heightOf(current)) {
         indexed = false
         const synced = await checkEtches(current)
-        const completed = new Map(current.etches.filter((e) => e.fee !== null).map((e) => [e.tx, e]))
-        current = { ...synced, etches: synced.etches.map((e) => completed.get(e.tx) ?? e) }
+        current = withKnownFees(synced, current)
         indexed = current.indexed === heightOf(current)
         publish()
       }

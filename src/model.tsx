@@ -2,14 +2,14 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import type { FeeWindow, Zone } from '../shared/runes'
 import { validTicker } from '../shared/runes'
 import { pathTicker, runePath } from '../shared/links'
-import { followChain, nowSeconds, validChain } from '../shared/feed'
+import { followChain, nowSeconds, validChain, withKnownFees } from '../shared/feed'
 import { blockOf, canonical, FIRST_SHORT, type Chain, type Etch } from '../shared/types'
 import snapshot from '../data/mainnet.json'
 import { historicalEtches } from '../shared/eras'
 import { readLocal, storeLocal } from './utils'
 
 export const pages = ['Calendar', 'Picks', 'Map', 'Eras', 'Etches', 'Market', 'Watchlist'] as const
-export type Page = (typeof pages)[number]
+export type Page = (typeof pages)[number] | 'Etching'
 export type Sheet = 'search' | 'about' | 'network' | 'market-guide' | 'transfer' | null
 type LiveState = Parameters<Parameters<typeof followChain>[1]>[0]
 export interface Model extends LiveState {
@@ -45,7 +45,8 @@ export const useApp = () => useContext(Context)
 // Portable files keep their hash routes. Hosted links expose the ticker
 // in the HTTP path so social crawlers and people receive the same page.
 const usePaths = __HOSTED__ && /^https?:$/.test(location.protocol)
-const pagePath = (page: Page) => (usePaths ? '/' : '') + '#' + page.toLowerCase()
+export const pagePath = (page: Page) =>
+  usePaths && page === 'Etching' ? '/etching' : (usePaths ? '/' : '') + '#' + page.toLowerCase()
 function tickerPath(name: string, page: Page, offers: boolean) {
   if (usePaths) return runePath(name, page, offers)
   return pagePath(page) + '/rune/' + canonical(name) + (offers ? '/offers' : '')
@@ -53,7 +54,8 @@ function tickerPath(name: string, page: Page, offers: boolean) {
 
 function route() {
   const [key, part, name = '', tab] = location.hash.slice(1).split('/')
-  const page = pages.find((x) => x.toLowerCase() === key) || 'Calendar'
+  const guide = key === 'etching' || (!key && usePaths && /^\/etching(?:\.html|\/)?$/.test(location.pathname))
+  const page: Page = guide ? 'Etching' : pages.find((x) => x.toLowerCase() === key) || 'Calendar'
   const legacy = part === 'rune' && validTicker(name)
   const ticker = legacy ? canonical(name) : usePaths ? pathTicker(location.pathname) : ''
   const offers = legacy ? tab === 'offers' : part === 'offers'
@@ -63,7 +65,7 @@ function route() {
 
 function initialChain(): Chain {
   const cached = readLocal<Chain | null>('mainnet-v3', null)
-  if (validChain(cached) && cached.checked > snapshot.checked) return cached
+  if (validChain(cached) && cached.checked > snapshot.checked) return withKnownFees(cached, snapshot)
   return snapshot
 }
 
@@ -99,9 +101,12 @@ function useLive() {
         try {
           const res = await fetch('/api/chain', { credentials: 'omit', signal: AbortSignal.timeout(2200) })
           const shared = res.ok && (await res.json())
-          if (validChain(shared) && shared.checked > initial.checked && shared.indexed >= initial.indexed) {
-            initial = shared
-            if (!disposed) setState((s) => ({ ...s, chain: shared }))
+          if (validChain(shared)) {
+            initial =
+              shared.checked > initial.checked && shared.indexed >= initial.indexed
+                ? withKnownFees(shared, initial)
+                : withKnownFees(initial, shared)
+            if (!disposed && initial !== state.chain) setState((s) => ({ ...s, chain: initial }))
           }
         } catch {
           /* static hosting and offline fallback */
@@ -232,7 +237,11 @@ export function Provider({ children }: { children: ReactNode }) {
       window.history.replaceState(window.history.state, '', tickerPath(ticker, page, offers))
     }
     document.title =
-      (ticker ? ticker + ' · ' : '') + 'RuneCal · ' + (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
+      page === 'Etching' && !ticker
+        ? 'How to etch a Bitcoin Rune | RuneCal'
+        : (ticker ? ticker + ' · ' : '') +
+          'RuneCal · ' +
+          (page === 'Calendar' ? 'Bitcoin Rune Calendar' : page)
   }, [page, ticker, offers])
   useEffect(() => {
     window.scrollTo(0, 0)
